@@ -2,12 +2,15 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rutenett">
 <meta name="theme-color" content="#cfe0e8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Rutenett Norge – kampaň po regionech (malovaná grafika)</title>
 <meta name="claude:search" content="Budovatelská strategická hra o autobusové dopravě na skutečné mapě celého Norska v izometrickém pohledu. Hráč staví městské, meziměstské a dálkové autobusové linky po skutečných silnicích a trajektech, kupuje autobusy a přepravuje cestující mezi městy. Minimalistická ilustrovaná grafika s vytaženými budovami, horami a fjordy. Podobné Mini Metro, Transport Fever nebo SimCity.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,7 +67,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .stats b{display:block;font-size:17px}
 .stats small{color:var(--muted);font-size:12px}
 .rg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #0000000f}.rg>b{font-size:20px;color:#c9c2b2;line-height:1}.rg.done>b{color:#e0a21b}.rg small{display:block;color:var(--muted)}.rg .bar{display:block;margin:6px 0 2px;width:180px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.rg .bar i{display:block;height:100%;background:#2a9d5c}#goal{cursor:pointer}
-.buys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}.buys button{background:#f5f0e5;border-radius:12px;padding:10px;text-align:left;display:flex;flex-direction:column;gap:2px}.buys button:disabled{opacity:.55}.buys img{width:100%;height:56px;object-fit:contain;margin-bottom:4px}.buys small{color:var(--muted)}.buys .lk{color:#b5532a}.bimg{height:52px;margin:4px 0}
+.buys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}.buys button{background:#f5f0e5;border-radius:12px;padding:10px;text-align:left;display:flex;flex-direction:column;gap:2px}.buys button:disabled{opacity:.55}.buys img{width:100%;height:56px;object-fit:contain;margin-bottom:4px}.buys small{color:var(--muted)}.buys .lk{color:#b5532a}.bimg{height:52px;margin:4px 0}.blist{margin-top:10px;display:flex;flex-direction:column;gap:6px}.blist h4{margin:0 0 2px;font-size:13px;color:var(--muted);font-weight:600}.brow{display:flex;align-items:center;gap:10px;background:#f5f0e5;border-radius:12px;padding:6px 8px;cursor:pointer}.brow.on{outline:2px solid var(--ink,#333)}.brow img{width:92px;height:34px;object-fit:contain;flex:none}.brow .bi{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.brow .bi b{font-size:13px}.brow .bi small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brow .bar{height:6px;border-radius:3px;background:#0000001a;overflow:hidden}.brow .bar i{display:block;height:100%}.brow .ib{flex:none;border-radius:9px;padding:5px 8px;background:#fff;font-size:12px}.brow .ib:disabled{opacity:.4}
 .tabs,.sort{display:flex;gap:6px;margin:6px 0 8px;align-items:center;flex-wrap:wrap}.tabs button,.sort button{background:#f5f0e5;border-radius:10px;padding:6px 12px}.tabs button.on,.sort button.on{background:var(--ink);color:#fff}.sort{font-size:13px;color:var(--muted)}
 .st{width:100%;border-collapse:collapse;font-size:13px}.st th{text-align:left;color:var(--muted);font-weight:500;padding:4px 6px;border-bottom:1px solid #0000001a}.st td{padding:6px;border-bottom:1px solid #0000000d;white-space:nowrap}.st tr[data-ln],.st tr[data-sid]{cursor:pointer}.st tr:hover td{background:#00000006}.st td i{display:inline-block;color:#fff;font-style:normal;font-weight:700;border-radius:6px;padding:0 6px}.st .neg{color:#e2453c}
 .sch{width:100%;max-height:160px}.leg{font-size:12px;color:var(--muted);margin:10px 0 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 8px}
@@ -944,7 +947,17 @@ function selectLine(id){
   <p>${L.stops.map(s=>esc(G.stops.get(s).name)).join(' → ')}</p>
   <div class="stats"><div><b>${L.km<100?L.km.toFixed(1):fmt(L.km)} km</b><small>délka trasy</small></div><div><b>${L.buses.length}</b><small>autobusy · ${cap} míst</small></div><div><b>${h(L.cycT)}</b><small>oběh</small></div>
   <div><b>${load}/${cap}</b><small>ve vozech</small></div><div><b>${wait}</b><small>čeká</small></div><div><b>${L.buses.length?h(L.cycT/L.buses.length):'–'}</b><small>interval</small></div></div>
-  <div class="row"><button class="btn pri" id="ab">+ Autobus…</button><button class="btn" id="rb" ${L.buses.length<2?'disabled':''}>− Autobus</button><button class="btn" id="ex" ${L.loop?'disabled':''}>Prodloužit</button><button class="btn" id="fo">Ukázat</button><button class="btn red" id="dl">Zrušit</button><button class="btn" id="cl">Zavřít</button></div>`);
+  <div class="row"><button class="btn pri" id="ab">+ Autobus…</button><button class="btn" id="rb" ${L.buses.length<2?'disabled':''}>− Autobus</button><button class="btn" id="ex" ${L.loop?'disabled':''}>Prodloužit</button><button class="btn" id="fo">Ukázat</button><button class="btn red" id="dl">Zrušit</button><button class="btn" id="cl">Zavřít</button></div>
+  <div class="blist"><h4>Autobusy na lince (${L.buses.length})</h4>${L.buses.map((b,i)=>{const m=busM(L,b),sg=L.segs[b.i],nx=sg&&G.stops.get(sg.to),oc=b.pax.length/m.cap,
+    fw=follow&&follow.b===b;return`<div class="brow ${fw?'on':''}" data-bi="${i}"><img src="${busImg(b.m||busModel(L),COLORS[L.ci])}" alt="">
+    <div class="bi"><b>#${i+1} ${esc(m.n)}</b><small>${b.pax.length}/${m.cap} cestujících · ${b.dwell>0?'stojí v '+esc(G.stops.get(sg.from)?.name||''):'jede do '+esc(nx?nx.name:'')}</small>
+    <div class="bar"><i style="width:${Math.round(oc*100)}%;background:${oc>.9?'#c8553d':oc>.6?'#e0a32e':'#5f9e57'}"></i></div></div>
+    <button class="ib" data-fw="${i}">${fw?'Nesledovat':'Sledovat'}</button><button class="ib" data-sb="${i}" ${L.buses.length<2?'disabled':''} title="Prodat za ${kr(m.price*.5)}">Prodat</button></div>`}).join('')}</div>`);
+  for(const e of $('sheet').querySelectorAll('[data-bi]'))e.onclick=()=>selectBus(L,L.buses[+e.dataset.bi]);
+  for(const e of $('sheet').querySelectorAll('[data-fw]'))e.onclick=ev=>{ev.stopPropagation();const b=L.buses[+e.dataset.fw];if(follow&&follow.b===b){follow=null;selectLine(id);return}
+    follow={L,b};if(cam.s<.5)cam.s=.9;closeSheet();toast('Kamera sleduje autobus. Posunutím mapy sledování ukončíš.')};
+  for(const e of $('sheet').querySelectorAll('[data-sb]'))e.onclick=ev=>{ev.stopPropagation();if(L.buses.length<2)return;const b=L.buses[+e.dataset.sb];if(!b)return;
+    L.buses=L.buses.filter(x=>x!==b);if(follow&&follow.b===b)follow=null;G.money+=busM(L,b).price*.5;lose(b.pax.length);rebuildNetwork();selectLine(id);save()};
   $('ab').onclick=()=>buyBus(L);
   $('rb').onclick=()=>{const b=L.buses.pop();G.money+=busM(L,b).price*.5;lose(b.pax.length);rebuildNetwork();selectLine(id);save()};
   $('dl').onclick=()=>{const s=$('dl');if(!s.dataset.c){s.dataset.c=1;s.textContent='Opravdu zrušit?';return}for(const b of L.buses)G.money+=busM(L,b).price*.5;G.lines=G.lines.filter(l=>l!==L);rebuildNetwork();closeSheet();save()};
