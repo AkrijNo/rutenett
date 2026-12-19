@@ -89,6 +89,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   <button id="bReg" aria-label="Regiony"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
   <button id="bTowns" aria-label="Města"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg></button>
   <button id="bStat" aria-label="Statistiky"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+  <button id="bFile" aria-label="Uložit / nahrát"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg></button>
   <button id="bRot" aria-label="Otočit pohled"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   <button id="bAll" aria-label="Celé Norsko"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
@@ -131,7 +132,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       <g fill="#fbf9f4" stroke="#cbbfa8"><path d="M330 104 l20-10 20 10 v-22 l-20-10 -20 10z"/><path d="M372 96 l14-7 14 7 v-30 l-14-7 -14 7z"/></g>
       <g fill="#fff" stroke="#25302f" stroke-width="3"><circle cx="208" cy="108" r="7"/><circle cx="360" cy="124" r="7"/><circle cx="520" cy="104" r="7"/><circle cx="330" cy="40" r="7"/><circle cx="420" cy="214" r="7"/></g>
     </svg>
-    <div class="go"><button id="bNew">Nová hra</button><button id="bCont" class="sec" hidden>Pokračovat</button></div><div id="pick" hidden></div>
+    <div class="go"><button id="bNew">Nová hra</button><button id="bCont" class="sec" hidden>Pokračovat</button><button id="bLoadF" class="sec">Nahrát ze souboru</button></div><div id="pick" hidden></div>
     <div id="err"></div>
     <div id="how"><b>Jak se hraje</b>
       <ol>
@@ -692,11 +693,12 @@ async function route(a,b){
 const SPD0=0.1666667;let follow=null;let G=null,mode='view',edit=null,sel=null,speed=SPD0;
 const SAVE='rn2:save';
 function newGame(opt){G={money:5e6,t:6*60,stops:new Map(),lines:[],sid:1,lid:{city:1,region:1,express:1},ci:0,delivered:0,lost:0,sat:70,goal:0,bankrupt:0,towns:new Map(),pkm:0,unl:opt==='free'?null:[opt||0],rdel:REGIONS.map(()=>0),stars:[]};rebuildNetwork()}
-function save(){if(!G)return;try{localStorage.setItem(SAVE,JSON.stringify({money:G.money,t:G.t,delivered:G.delivered,lost:G.lost,sat:G.sat,goal:G.goal,sid:G.sid,lid:G.lid,ci:G.ci,pkm:G.pkm,unl:G.unl,rdel:G.rdel,stars:G.stars,hist:G.hist||[],dIdx:G.dIdx,dInc:G.dInc||0,dCost:G.dCost||0,dDel:G.dDel||0,dLost:G.dLost||0,cam:{x:cam.x,y:cam.y,s:cam.s,rot:cam.rot},
+function save(){if(!G)return;try{localStorage.setItem(SAVE,JSON.stringify(saveData()))}catch(e){}}
+function saveData(){return{app:'rutenett',fmt:1,saved:new Date().toISOString(),money:G.money,t:G.t,delivered:G.delivered,lost:G.lost,sat:G.sat,goal:G.goal,sid:G.sid,lid:G.lid,ci:G.ci,pkm:G.pkm,unl:G.unl,rdel:G.rdel,stars:G.stars,hist:G.hist||[],dIdx:G.dIdx,dInc:G.dInc||0,dCost:G.dCost||0,dDel:G.dDel||0,dLost:G.dLost||0,cam:{x:cam.x,y:cam.y,s:cam.s,rot:cam.rot},
   stops:[...G.stops.values()].map(s=>({id:s.id,lon:s.lon,lat:s.lat,name:s.name,pop:s.pop,attr:s.attr,pois:s.pois,town:s.town,board:s.board||0,arr:s.arr||0,lostN:s.lostN||0})),
-  lines:G.lines.map(l=>({id:l.id,type:l.type,num:l.num,ci:l.ci,stops:l.stops,loop:l.loop,nb:l.buses.length,inc:l.inc||0,cost:l.cost||0,pax:l.pax||0,bm:l.buses.map(b=>b.m||'')}))}))}catch(e){}}
-async function loadGame(){
-  let d;try{d=JSON.parse(localStorage.getItem(SAVE)||'null')}catch(e){}if(!d)return false;
+  lines:G.lines.map(l=>({id:l.id,type:l.type,num:l.num,ci:l.ci,stops:l.stops,loop:l.loop,nb:l.buses.length,inc:l.inc||0,cost:l.cost||0,pax:l.pax||0,bm:l.buses.map(b=>b.m||'')}))}}
+async function loadGame(src){
+  let d=src;if(!d)try{d=JSON.parse(localStorage.getItem(SAVE)||'null')}catch(e){}if(!d)return false;
   newGame();Object.assign(G,{money:d.money,t:d.t,delivered:d.delivered,lost:d.lost,sat:d.sat,goal:d.goal,sid:d.sid,lid:d.lid,ci:d.ci||0,pkm:d.pkm||0,unl:Array.isArray(d.unl)?d.unl:null,rdel:Array.isArray(d.rdel)?d.rdel:REGIONS.map(()=>0),stars:Array.isArray(d.stars)?d.stars:[],hist:d.hist||[],dIdx:d.dIdx,dInc:d.dInc||0,dCost:d.dCost||0,dDel:d.dDel||0,dLost:d.dLost||0});
   for(const s of d.stops){const [x,y]=merc(s.lon,s.lat);const st={...s,x,y,wait:[],acc:0};G.stops.set(s.id,st);regTown(st)}
   for(const l of d.lines){const L={id:l.id,type:l.type,num:l.num,ci:l.ci,stops:l.stops.filter(i=>G.stops.has(i)),loop:l.loop,buses:[],inc:l.inc||0,cost:l.cost||0,pax:l.pax||0};
@@ -1139,22 +1141,43 @@ function shade(hex,f){const n=parseInt(hex.slice(1),16);return`rgb(${Math.round(
 addEventListener('resize',()=>{resize();clampCam()});
 resize();
 try{if(localStorage.getItem(SAVE))$('bCont').hidden=false}catch(e){}
-async function boot(cont,opt){
+async function boot(cont,opt,src){
   const e=$('err');e.style.display='none';
   try{
     if(!TPL){const r=await fetch(TILEJSON);if(!r.ok)throw new Error('TileJSON '+r.status);const j=await r.json();TPL=j.tiles[0];MAXZ=Math.min(14,j.maxzoom||14)}
   }catch(err){e.style.display='block';e.innerHTML='<b>Mapu se nepodařilo načíst.</b><br>Hra potřebuje přístup na internet (tiles.openfreemap.org a router.project-osrm.org). V náhledu uvnitř aplikace Claude se data stahovat nedají – otevři hru jako soubor v prohlížeči nebo na vlastní webové adrese.';return}
-  let ok=false;if(cont)ok=await loadGame();
+  let ok=false;if(cont)ok=await loadGame(src);if(ok&&src)save();
   if(!ok){newGame(opt);try{localStorage.removeItem(SAVE)}catch(e){}const ct=G.unl?REGIONS[G.unl[0]].capT:REGIONS[0].capT;lookAt(ct.lon,ct.lat,.08)}
   $('start').style.display='none';$('hud').hidden=false;$('dock').hidden=false;$('tools').hidden=false;
   renderUI();stat.dirty=true;stat.lastMove=0;
   if(!ok)setTimeout(()=>toast(G.unl?`Začínáš v regionu ${REGIONS[G.unl[0]].n}. Splň cíle regionu za hvězdy a pak kup licenci pro sousední region. Klepni na lištu cíle nahoře.`:'Volná hra: celé Norsko je odemčené.'),600)}
+/* ======================= ukládání do souboru / nahrání ze souboru ======================= */
+function fileName(){const d=new Date(),p=n=>String(n).padStart(2,'0');return`rutenett-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`}
+async function exportSave(){if(!G)return;save();const name=fileName(),txt=JSON.stringify(saveData());
+  const file=new File([txt],name,{type:'application/json'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'Rutenett – uložená hra'});toast('Hra uložena do souboru.');return}catch(e){if(e&&e.name==='AbortError')return}}
+  const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Soubor '+name+' se stahuje.')}
+function pickSaveFile(){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.style.display='none';document.body.appendChild(i);
+  i.onchange=async()=>{const f=i.files&&i.files[0];i.remove();if(!f)return res(null);try{const d=JSON.parse(await f.text());
+    if(!d||!Array.isArray(d.stops)||!Array.isArray(d.lines)||typeof d.money!=='number')throw 0;res(d)}catch(e){toast('Tohle není uložená hra Rutenett.');res(null)}};i.click()})}
+async function importSave(d){if(!d)return;mode='view';edit=null;follow=null;sel=null;$('sheet').classList.remove('show');toast('Nahrávám hru…');
+  const ok=await loadGame(d);if(!ok){toast('Hru se nepodařilo nahrát.');return}save();renderUI();stat.dirty=true;stat.lastMove=0;
+  toast(`Nahráno: ${G.lines.length} linek, ${fmt(G.stops.size)} zastávek.`)}
+function fileSheet(){sel={type:'file'};const n=G.lines.reduce((a,l)=>a+l.buses.length,0);
+  openSheet(`<h3>Uložit / nahrát hru</h3><p>Hra se průběžně ukládá v tomto prohlížeči. Pro přenos na jiné zařízení ji ulož do souboru (na iPhonu třeba do Souborů nebo na iCloud Drive) a tam ji nahraj.</p>
+  <p style="color:var(--muted)">Teď: ${G.lines.length} linek · ${n} autobusů · ${kr(G.money)} · den ${Math.floor(G.t/1440)+1}</p>
+  <div class="row"><button class="btn pri" id="fx">Uložit do souboru</button><button class="btn" id="fi">Nahrát ze souboru…</button><button class="btn" id="cl">Zavřít</button></div>`);
+  $('fx').onclick=exportSave;$('cl').onclick=closeSheet;
+  $('fi').onclick=()=>{const b=$('fi');if(!b.dataset.c){b.dataset.c=1;b.textContent='Přepsat současnou hru?';return}pickSaveFile().then(importSave)}}
+$('bFile').onclick=()=>{if(mode==='edit')return;fileSheet()};
+$('bLoadF').onclick=async()=>{const d=await pickSaveFile();if(!d)return;await boot(true,undefined,d)};
 $('goal').onclick=()=>{if(!G||!G.unl||mode==='edit')return;const r=goalRegion();selectRegion(r>=0?r:G.unl[G.unl.length-1])};
 $('bNew').onclick=()=>{const p=$('pick');p.hidden=false;p.innerHTML=`<p>Kde chceš začít? Ostatní regiony odemkneš licencí.</p><div class="g">${REGIONS.map(r=>`<button data-st="${r.id}"><b>${esc(r.n)}</b><small>${esc(r.cap)} · ${r.t.length} měst</small></button>`).join('')}<button data-st="free" class="free"><b>Volná hra</b><small>vše odemčené, bez kampaně</small></button></div>`;
   for(const b of p.querySelectorAll('[data-st]'))b.onclick=()=>boot(false,b.dataset.st==='free'?'free':+b.dataset.st);p.scrollIntoView({behavior:'smooth'})};$('bCont').onclick=()=>boot(true);
 requestAnimationFrame(frame);
 addEventListener('visibilitychange',()=>{if(document.hidden)save()});
-window.__rt={busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
+window.__rt={importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
 }
 </script>
 </body>
