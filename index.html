@@ -827,7 +827,7 @@ function demandF(h){return h<5?.1:h<6?.35:h<7?.9:h<9?1.7:h<14?1:h<15?1.2:h<17?1.
 function fare(m){const km=m/1000;return km<10?38:Math.round(38+(km-10)*1.5)}
 function pickW(list){let t=0;for(const s of list)t+=s.attr+s.pop/60+1;let r=Math.random()*t;for(const s of list){r-=s.attr+s.pop/60+1;if(r<=0)return s}return list[0]}
 function step(dt){
-  G.t+=dt;const f=DEM*demandF((G.t/60)%24)*(.55+G.sat/110)*(1+G.delivered/20000);
+  G.t+=dt;const f=DEM*demandF((G.t/60)%24)*(.55+G.sat/110)*Math.min(3,1+G.delivered/20000);
   for(const s of G.net){if(!s.rate)continue;s.acc+=s.rate*f*dt;
     while(s.acc>=1){s.acc-=1;if(s.wait.length>=120){lose(1);continue}const r=Math.random()*s.dtot;const d=s.dests.find(x=>x[1]>=r);if(d){const t=G.stops.get(d[0]);s.wait.push({dest:d[0],t0:G.t,since:G.t,m:hav(s.lat,s.lon,t.lat,t.lon),pat:45})}}}
   for(const P of G.pairs){P.acc+=P.rate*f*dt;while(P.acc>=1){P.acc-=1;
