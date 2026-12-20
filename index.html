@@ -707,7 +707,10 @@ async function route(a,b){
 const SPD0=0.1666667;let follow=null;let G=null,mode='view',edit=null,sel=null,speed=SPD0;
 let SAVE='rn2:save';let MP=null,MEID=0,ACT=0;const isGuest=()=>!!(MP&&MP.role==='guest');
 function newGame(opt){G={money:5e6,t:6*60,stops:new Map(),lines:[],sid:1,lid:{city:1,region:1,express:1},ci:0,delivered:0,lost:0,sat:70,goal:0,bankrupt:0,towns:new Map(),pkm:0,unl:opt==='free'?null:[opt||0],rdel:REGIONS.map(()=>0),stars:[]};rebuildNetwork()}
-function save(){if(!G)return;if(isGuest())return;if(MP&&MP.role==='host')mpDirty();try{localStorage.setItem(SAVE,JSON.stringify(saveData()))}catch(e){}}
+function save(){if(!G)return;if(isGuest())return;if(MP&&MP.role==='host')mpDirty();const txt=JSON.stringify(saveData());
+  try{localStorage.setItem(SAVE,txt);return}catch(e){}
+  try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('rn2:r:'))localStorage.removeItem(k)}localStorage.setItem(SAVE,txt)}
+  catch(e){if(!save.warned){save.warned=1;toast('Prohlížeči došlo místo pro uložení hry. Ulož si ji do souboru (ikona diskety).')}}}
 function saveData(){return{app:'rutenett',fmt:1,saved:new Date().toISOString(),money:G.money,pm:G.pm||null,pn:G.pn||null,t:G.t,delivered:G.delivered,lost:G.lost,sat:G.sat,goal:G.goal,sid:G.sid,lid:G.lid,ci:G.ci,pkm:G.pkm,unl:G.unl,rdel:G.rdel,stars:G.stars,hist:G.hist||[],dIdx:G.dIdx,dInc:G.dInc||0,dCost:G.dCost||0,dDel:G.dDel||0,dLost:G.dLost||0,cam:{x:cam.x,y:cam.y,s:cam.s,rot:cam.rot},
   stops:[...G.stops.values()].map(s=>({id:s.id,lon:s.lon,lat:s.lat,name:s.name,pop:s.pop,attr:s.attr,pois:s.pois,town:s.town,board:s.board||0,arr:s.arr||0,lostN:s.lostN||0})),
   lines:G.lines.map(l=>({own:l.own||0,id:l.id,type:l.type,num:l.num,ci:l.ci,stops:l.stops,loop:l.loop,nb:l.buses.length,inc:l.inc||0,cost:l.cost||0,pax:l.pax||0,bm:l.buses.map(b=>b.m||'')}))}}
@@ -797,11 +800,14 @@ function rebuildNetwork(){
   for(const L of G.lines){L.rd=new Map();L.head=L.buses.length?L.cycT/L.buses.length:999;
     for(let i=0;i<L.segs.length;i++){const a=L.segs[i].from;let m=L.rd.get(a);if(!m)L.rd.set(a,m=new Map());for(const s of L.stops){if(s===a)continue;const d=rideFrom(L,i,s);if(d<(m.get(s)??Infinity))m.set(s,d)}}}
   G.hop=new Map();const byId=new Map(G.net.map(s=>[s.id,s]));
+  const at=new Map();for(const L of G.lines)for(const k of L.rd.keys()){let a=at.get(k);if(!a)at.set(k,a=[]);a.push(L)}
+  const hpush=(H,c,u)=>{H.push([c,u]);let i=H.length-1;while(i){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p}};
+  const hpop=H=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<H.length&&H[a][0]<H[m][0])m=a;if(b<H.length&&H[b][0]<H[m][0])m=b;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m}}return t};
   for(const src of G.net){
-    const dist=new Map([[src.id,0]]),first=new Map(),done=new Set();
-    for(;;){let u=null,ud=Infinity;for(const [k,v] of dist)if(!done.has(k)&&v<ud){ud=v;u=k}if(u===null)break;done.add(u);
-      for(const L of G.lines){const m=L.rd.get(u);if(!m)continue;
-        for(const [b,rd] of m){const c=ud+rd+Math.min(L.head/2,60)+(u===src.id?0:6);if(c<(dist.get(b)??Infinity)){dist.set(b,c);first.set(b,u===src.id?{line:L.id,alight:b,cost:c}:{...first.get(u),cost:c})}}}}
+    const dist=new Map([[src.id,0]]),first=new Map(),done=new Set(),H=[[0,src.id]];
+    while(H.length){const [ud,u]=hpop(H);if(done.has(u)||ud>dist.get(u))continue;done.add(u);
+      for(const L of at.get(u)||[]){const m=L.rd.get(u);
+        for(const [b,rd] of m){const c=ud+rd+Math.min(L.head/2,60)+(u===src.id?0:6);if(c<(dist.get(b)??Infinity)){dist.set(b,c);first.set(b,u===src.id?{line:L.id,alight:b,cost:c}:{...first.get(u),cost:c});hpush(H,c,b)}}}}
     first.delete(src.id);G.hop.set(src.id,first);
     // místní cíle (do 25 km)
     const ds=[];let tot=0;for(const [d] of first){const s=byId.get(d);const dd=hav(src.lat,src.lon,s.lat,s.lon);if(dd<350||dd>25000)continue;const w=(s.attr+s.pop/60+2)*Math.min(1,8000/dd);tot+=w;ds.push([d,tot])}
@@ -961,7 +967,7 @@ function openSheet(h){const s=$('sheet');s.innerHTML=h;s.classList.add('show')}
 function closeSheet(){$('sheet').classList.remove('show');sel=null;renderUI()}
 function selectLine(id){
   const L=G.lines.find(l=>l.id===id);if(!L)return;sel={type:'line',id};renderUI();const ty=TYPES[L.type];
-  let load=0,cap=0;for(const b of L.buses){load+=b.pax.length;cap+=busM(L,b).cap}let wait=0;for(const s of L.stops)wait+=G.stops.get(s).wait.filter(p=>G.hop.get(s)?.get(p.dest)?.line===L.id).length;
+  let load=0,cap=0;for(const b of L.buses){load+=b.pax.length;cap+=busM(L,b).cap}let wait=0;if(isGuest())wait=L.waitN||0;else for(const s of L.stops)wait+=G.stops.get(s).wait.filter(p=>G.hop.get(s)?.get(p.dest)?.line===L.id).length;
   const h=x=>x>=60?Math.floor(x/60)+' h '+Math.round(x%60)+' min':Math.round(x)+' min';
   openSheet(`<h3><i style="background:${COLORS[L.ci]}">${esc(lineLabel(L))}</i>${ty.no} · ${L.loop?'okružní':'kyvadlová'}</h3>
   <p>${L.stops.map(s=>esc(G.stops.get(s).name)).join(' → ')}</p>
@@ -1230,10 +1236,10 @@ function mpDirty(){if(!MP||MP.role!=='host'||MP.ft)return;MP.ft=setTimeout(()=>{
 function bcast(m){for(const c of MP.conns.keys())if(c.open)try{c.send(m)}catch(e){}}
 function mpFrame(now){
   if(MP.role!=='host'||!G)return;
-  if(now-MP.tk<450)return;MP.tk=now;if(!MP.conns.size)return;
-  const W=[];for(const s of G.net)if(s.wait.length)W.push([s.id,s.wait.slice(0,60).map(p=>p.dest)]);
+  if(now-MP.tk<(G.lines.length>60?900:500))return;MP.tk=now;if(!MP.conns.size)return;
+  const W=[];for(const s of G.net)if(s.wait.length)W.push([s.id,s.wait.length]);const lw=new Map();for(const s of G.net){const hp=G.hop.get(s.id);for(const p of s.wait){const l=hp&&hp.get(p.dest);if(l)lw.set(l.line,(lw.get(l.line)||0)+1)}}
   bcast({t:'tick',g:{t:G.t,spd:speed,del:G.delivered,lost:G.lost,sat:G.sat,pkm:G.pkm,pm:G.pm},
-    L:G.lines.map(L=>[L.id,Math.round(L.inc||0),Math.round(L.cost||0),L.pax||0,L.buses.map(b=>[b.i,+b.t.toFixed(3),+b.dwell.toFixed(3),b.pax.length])]),W})}
+    L:G.lines.map(L=>[L.id,Math.round(L.inc||0),Math.round(L.cost||0),L.pax||0,L.buses.map(b=>[b.i,+b.t.toFixed(2),+b.dwell.toFixed(2),b.pax.length]),lw.get(L.id)||0]),W})}
 async function hostMsg(c,m){
   if(!m||typeof m!=='object')return;
   if(m.t==='hello'){const nm=String(m.name||'Hráč').slice(0,24);let pid=null;
@@ -1277,9 +1283,9 @@ async function guestMsg(m){
   if(m.t==='msg')return toast(m.text);
   if(m.t==='full')return applyFull(m.d);
   if(m.t==='tick'){const g=m.g;G.t=g.t;MP.spd=g.spd;G.delivered=g.del;G.lost=g.lost;G.sat=g.sat;G.pkm=g.pkm;G.pm=g.pm;
-    for(const [id,inc,cost,pax,bs] of m.L){const L=G.lines.find(l=>l.id===id);if(!L||!L.segs)continue;L.inc=inc;L.cost=cost;L.pax=pax;
+    for(const [id,inc,cost,pax,bs,wn] of m.L){const L=G.lines.find(l=>l.id===id);if(!L||!L.segs)continue;L.inc=inc;L.cost=cost;L.pax=pax;L.waitN=wn||0;
       bs.forEach(([i,t,dw,n],k)=>{const b=L.buses[k];if(!b||i>=L.segs.length)return;b.i=i;b.t=t;b.dwell=dw;if(b.pax.length!==n)b.pax=new Array(n).fill(0)})}
-    for(const s of G.stops.values())s.wait.length=0;for(const [id,ds] of m.W){const s=G.stops.get(id);if(s)s.wait=ds.map(d=>({dest:d,m:0}))}}}
+    for(const s of G.stops.values())s.wait.length=0;for(const [id,n] of m.W){const s=G.stops.get(id);if(s)s.wait=Array.from({length:n},()=>({dest:-1,m:0}))}}}
 async function applyFull(d){
   for(const s of d.stops){const e=G.stops.get(s.id);if(e){e.board=s.board;e.arr=s.arr;e.lostN=s.lostN;continue}const [x,y]=merc(s.lon,s.lat);const st={...s,x,y,wait:[],acc:0};G.stops.set(s.id,st);regTown(st)}
   Object.assign(G,{sid:d.sid,lid:d.lid,ci:d.ci,pn:d.pn,pm:d.pm,unl:Array.isArray(d.unl)?d.unl:null,hist:d.hist||[]});
