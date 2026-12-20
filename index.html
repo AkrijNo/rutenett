@@ -532,36 +532,44 @@ function obbOf(b,T){if(b.obb!==undefined)return b.obb;const r=b.r,n=r.length/2;l
   let a=(u1-u0)/2*T.u,w=(v1-v0)/2*T.u,cu=(u0+u1)/2,cv=(v0+v1)/2,lx=cu*ex-cv*ey,ly=cu*ey+cv*ex;let e=[ex,ey];
   if(w>a){const t=a;a=w;w=t;e=[-ey,ex]}
   b.obb={cx:T.x0+lx*T.u,cy:T.y0+ly*T.u,ex:e[0],ey:e[1],a,w};return b.obb}
-function drawHouse(c,o,k,hh,col,roof,detail){
+function drawHouse(c,o,k,hh,col,roof,detail,egg){
   const {cx,cy,ex,ey,a,w}=o,fx=-ey,fy=ex,h=hh*k,rh=w*2*.42,e=.5*k;
   const P=(u,v,z)=>{const x=cx+ex*u+fx*v,y=cy+ey*u+fy*v;return[PX(x,y),PY(x,y,z)]};
   const vis=(nx,ny)=>nx*SA+ny*CA>0,ol=detail?'#2c2a33':null,s=cam.s;
   quadS(c,[P(-a,-w,0),P(a,-w,0),P(a,w,0),P(-a,w,0)].map(p=>[p[0]+s*h*.4,p[1]+s*h*.14]),'rgba(22,36,10,.36)');
   const walls=[[[-a,w],[a,w],fx,fy,0],[[a,-w],[-a,-w],-fx,-fy,0],[[a,w],[a,-w],ex,ey,1],[[-a,-w],[-a,w],-ex,-ey,1]];
-  for(const [p,q,nx,ny,gab] of walls){if(!vis(nx,ny))continue;
+  let eW=-1;if(egg&&detail){let bl=0;walls.forEach(([p,q,nx,ny],i)=>{if(!vis(nx,ny))return;const l=Math.abs(((q[0]-p[0])*ex+(q[1]-p[1])*fx)*CA-((q[0]-p[0])*ey+(q[1]-p[1])*fy)*SA);if(l>bl){bl=l;eW=i}})}
+  for(const [wi,[p,q,nx,ny,gab]] of walls.entries()){if(!vis(nx,ny))continue;
     const pts=[P(p[0],p[1],0),P(q[0],q[1],0),P(q[0],q[1],h),...(gab?[P(q[0],0,h+rh)]:[]),P(p[0],p[1],h)];quadS(c,pts,shadeC(col,litF(nx,ny)),ol,.8);
     if(detail){const len=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.floor(len/(3.6*k)));for(let i=0;i<n;i++){const t0=(i+.33)/n,t1=(i+.67)/n,L=t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
-      const A0=L(t0),A1=L(t1);quadS(c,[P(A0[0],A0[1],h*.35),P(A1[0],A1[1],h*.35),P(A1[0],A1[1],h*.72),P(A0[0],A0[1],h*.72)],'#f6ecc9')}}}
+      const A0=L(t0),A1=L(t1),qd=[P(A0[0],A0[1],h*.35),P(A1[0],A1[1],h*.35),P(A1[0],A1[1],h*.72),P(A0[0],A0[1],h*.72)];
+      if(wi===eW&&i===Math.floor(n/2)){c.save();quadS(c,qd,'#ffc94d');c.beginPath();c.moveTo(qd[0][0],qd[0][1]);for(let m=1;m<4;m++)c.lineTo(qd[m][0],qd[m][1]);c.closePath();c.clip();
+        const mx=(qd[0][0]+qd[1][0])/2,my=(qd[0][1]+qd[1][1])/2,wd=Math.hypot(qd[1][0]-qd[0][0],qd[1][1]-qd[0][1]),ht=Math.abs(qd[0][1]-qd[3][1]);
+        c.fillStyle='#3a3046';c.beginPath();c.ellipse(mx,my-ht*.05,wd*.42,ht*.32,0,Math.PI,0);c.fill();c.beginPath();c.arc(mx,my-ht*.52,Math.min(wd*.2,ht*.2),0,7);c.fill();c.restore()}
+      else quadS(c,qd,'#f6ecc9')}}}
   const planes=[[[P(-a-e,w+e,h-.3*k),P(a+e,w+e,h-.3*k),P(a+e,0,h+rh),P(-a-e,0,h+rh)],fx,fy],[[P(-a-e,-w-e,h-.3*k),P(a+e,-w-e,h-.3*k),P(a+e,0,h+rh),P(-a-e,0,h+rh)],-fx,-fy]];
   planes.sort((p,q)=>(p[1]*SA+p[2]*CA)-(q[1]*SA+q[2]*CA));
   for(const [pts,nx,ny] of planes)quadS(c,pts,shadeC(roof,litF(nx,ny)*1.05),ol,.8)}
 /* tajemství: v některých domech je jedno okno trochu jiné */
-const EGGS=[{lon:7.15606,lat:62.73569}];
+const EGGS=[{lon:7.15606,lat:62.73569},{lon:7.66058,lat:62.79996},{lon:6.67005,lat:62.68194},{lon:6.63939,lat:62.69154},{lon:7.15561,lat:62.85544}];
 for(const e of EGGS){const [x,y]=merc(e.lon,e.lat);e.x=x;e.y=y}
-function eggOf(b,T){if(b.egg!==undefined)return b.egg;b.egg=null;
-  for(const e of EGGS){if(Math.abs(b.cx-e.x)>400||Math.abs(b.cy-e.y)>400)continue;const r=b.r,n=r.length;let ins=false;
-    for(let i=0,j=n-2;i<n;j=i,i+=2){const xi=T.x0+r[i]*T.u,yi=T.y0+r[i+1]*T.u,xj=T.x0+r[j]*T.u,yj=T.y0+r[j+1]*T.u;if((yi>e.y)!==(yj>e.y)&&e.x<(xj-xi)*(e.y-yi)/(yj-yi)+xi)ins=!ins}
-    if(ins){b.egg=e;break}}return b.egg}
+// vzdálenost bodu od půdorysu (0 = uvnitř)
+function polyDist(b,T,e){const r=b.r,n=r.length;let ins=false,md=1e18;
+  for(let i=0,j=n-2;i<n;j=i,i+=2){const xi=T.x0+r[i]*T.u,yi=T.y0+r[i+1]*T.u,xj=T.x0+r[j]*T.u,yj=T.y0+r[j+1]*T.u;if((yi>e.y)!==(yj>e.y)&&e.x<(xj-xi)*(e.y-yi)/(yj-yi)+xi)ins=!ins;
+    const dx=xj-xi,dy=yj-yi,L2=dx*dx+dy*dy;let t=L2?((e.x-xi)*dx+(e.y-yi)*dy)/L2:0;t=Math.max(0,Math.min(1,t));md=Math.min(md,Math.hypot(xi+t*dx-e.x,yi+t*dy-e.y))}
+  return ins?0:md}
+const EGGB=new Map();const eggOf=b=>EGGB.get(b)||null;
 function drawBuildings(c,ts){
   const all=[];const pad=80;
   for(const t of ts)for(const b of t.data.bld){const X=PX(b.cx,b.cy),Y=PY(b.cx,b.cy);if(X<-pad||X>W+pad||Y<-pad||Y>H+pad+b.h*cam.s*4)continue;all.push([b,t.data])}
   if(!all.length)return;
+  EGGB.clear();if(cam.s>.9)for(const e of EGGS){let best=null,bd=25*kAt(e.y);const cand=[];for(const [b,T] of all){if(Math.abs(b.cx-e.x)>500||Math.abs(b.cy-e.y)>500)continue;if(!((obbOf(b,T)&&b.mh<=0)||b.h*T.k*cam.s*HK>14))continue;const d=polyDist(b,T,e);if(d<bd+3){if(d<bd-3)cand.length=0;cand.push([b,d]);if(d<bd){bd=d;best=b}}}if(best){const bb=(b,T)=>{let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(let i=0;i<b.r.length;i+=2){const x=T.x0+b.r[i]*T.u,y=T.y0+b.r[i+1]*T.u;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return[x0,y0,x1,y1]};const B=bb(best,all.find(x=>x[0]===best)[1]);for(const [b,T] of all){if(Math.abs(b.cx-best.cx)>300||Math.abs(b.cy-best.cy)>300)continue;const C=bb(b,T),ix=Math.min(B[2],C[2])-Math.max(B[0],C[0]),iy=Math.min(B[3],C[3])-Math.max(B[1],C[1]);if(ix>0&&iy>0&&polyDist(b,T,e)<=bd+4*kAt(e.y)&&ix*iy>.3*Math.min((B[2]-B[0])*(B[3]-B[1]),(C[2]-C[0])*(C[3]-C[1])))EGGB.set(b,e)}}}
   const depth=b=>(b.cx-cam.x)*SA+(b.cy-cam.y)*CA;
   all.sort((p,q)=>depth(p[0])-depth(q[0]));
   const detail=cam.s>.9;c.lineJoin='round';
   for(const [b,T] of all){
     const hs=hsh(Math.round(b.cx)|0,Math.round(b.cy)|0),o=obbOf(b,T);
-    if(o&&b.mh<=0){const wall=b.h>10?Math.min(b.h*.75,9):4.6+hs*1.6;drawHouse(c,o,T.k,wall,HWALL[(hs*HWALL.length*7|0)%HWALL.length],HROOF[(hs*HROOF.length*13|0)%HROOF.length],detail);continue}
+    if(o&&b.mh<=0){const wall=b.h>10?Math.min(b.h*.75,9):4.6+hs*1.6;drawHouse(c,o,T.k,wall,HWALL[(hs*HWALL.length*7|0)%HWALL.length],HROOF[(hs*HROOF.length*13|0)%HROOF.length],detail,detail&&eggOf(b,T));continue}
     const r=b.r,n=r.length,hz=b.h*T.k*cam.s*HK,ml=b.mh*T.k*cam.s*HK,wc=BWALL[(hs*BWALL.length*7|0)%BWALL.length],rc=BROOF[(hs*BROOF.length*11|0)%BROOF.length];
     const m=n/2,X=new Float64Array(m),Y=new Float64Array(m);let egg=detail&&eggOf(b,T),eF=-1,eT=.5;
     if(egg){let bd=1e18;for(let i=0;i<m;i++){const j=(i+1)%m;const ax=r[i*2],ay=r[i*2+1],bx=r[j*2],by=r[j*2+1];const l=Math.hypot(bx-ax,by-ay)||1,nx=(by-ay)/l,ny=-(bx-ax)/l;if(nx*SA+ny*CA<=0)continue;
