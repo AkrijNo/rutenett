@@ -756,8 +756,9 @@ async function createStop(lon,lat){
   const poiName=an.pois.find(p=>p.name&&['bus_station','railway','ferry_terminal','hospital','university','college','mall','school','aerodrome','stadium'].includes(p.type));
   const base=poiName?poiName.name:(w.name||'');
   const base2=base&&town.name!=='venkov'&&base.toLowerCase().startsWith(town.name.toLowerCase())?'':base;
-  const name=base2===''&&base?base:town.name==='venkov'?(base||'Zastávka '+G.sid):(base&&base!==town.name?town.name+', '+base:town.name+(base?'':' '+G.sid));
+  let name=base2===''&&base?base:town.name==='venkov'?(base||'Zastávka '+G.sid):(base&&base!==town.name?town.name+', '+base:town.name+(base?'':' '+G.sid));
   const [x,y]=merc(slo,sla);
+  {const used=new Set([...G.stops.values(),...(edit?edit.tmp.values():[])].map(s=>s.name));if(used.has(name)){let k=2;while(used.has(name+' '+k))k++;name=name+' '+k}}
   return{id:G.sid++,lon:slo,lat:sla,x,y,name,pop:an.pop,attr:an.attr,pois:an.pois,town:{name:town.name,lat:town.lat,lon:town.lon,pop:town.pop,key:town.key},wait:[],acc:0}}
 function cycleSeq(L){const s=L.stops;return L.loop?[...s,s[0]]:[...s,...s.slice(0,-1).reverse()]}
 const getStop=id=>G.stops.get(id)||(edit&&edit.tmp.get(id));
@@ -1057,16 +1058,16 @@ function editSheet(msg){
   $('ok').onclick=finishEdit;$('un').onclick=undoEdit;$('cn').onclick=cancelEdit}
 async function editTap(X,Y){
   const L=edit.L;if(L.loop)return;if(edit.busy)return toast('Chvilku, hledám trasu…');
-  let st=null,bd=22;for(const s of [...G.stops.values(),...edit.tmp.values()]){const d=Math.hypot(PX(s.x,s.y)-X,PY(s.x,s.y)-Y);if(d<bd){bd=d;st=s}}
+  let st=null,bd=Math.max(9,Math.min(22,120*cam.s));for(const s of [...G.stops.values(),...edit.tmp.values()]){const d=Math.hypot(PX(s.x,s.y)-X,PY(s.x,s.y)-Y);if(d<bd){bd=d;st=s}}
   if(st&&L.stops.length>=2&&st.id===L.stops[0]&&edit.isNew){
     edit.busy=true;editSheet();L.loop=true;
     try{await buildCycle(L)}catch(e){L.loop=false;toast('Okruh nelze uzavřít');try{await buildCycle(L)}catch(_){}}
     edit.busy=false;editSheet();return}
-  if(st&&L.stops.includes(st.id))return toast('Tato zastávka už na lince je');
+  if(st&&L.stops.includes(st.id))return toast(`Tady je už zastávka ${st.name} této linky. Klepni dál od ní, nebo si mapu přibliž.`);
   edit.busy=true;editSheet();
   try{
     if(!st){const [x,y]=unproj(X,Y);const [lon,lat]=unmerc(x,y);const rg=regionAt(lon,lat);if(!regOpen(rg)){edit.busy=false;editSheet();return toast('Region '+REGIONS[rg].n+' je zamčený. Licenci koupíš v přehledu regionů.')}editSheet('Hledám nejbližší silnici a analyzuji okolí…');st=await createStop(lon,lat);
-      if(L.stops.includes(st.id)){edit.busy=false;editSheet();return toast('Tato zastávka už na lince je')}
+      if(L.stops.includes(st.id)){edit.busy=false;editSheet();return toast(`Nejbližší silnice vede k zastávce ${st.name}, která už na lince je (do 60 m). Klepni kousek dál.`)}
       if(!G.stops.has(st.id))edit.tmp.set(st.id,st)}
     L.stops.push(st.id);
     if(L.stops.length>1){editSheet('Hledám trasu po silnicích…');try{await buildCycle(L)}catch(e){L.stops.pop();edit.tmp.delete(st.id);if(L.stops.length>1)await buildCycle(L).catch(()=>{});throw new Error('Sem nevede silnice ani trajekt z předchozí zastávky')}}
@@ -1131,8 +1132,10 @@ function screenPath(pts,off){
   const r=[];for(let i=0;i<out.length;i++){const a=out[Math.max(0,i-1)],b=out[Math.min(out.length-1,i+1)];const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;r.push([out[i][0]-dy/l*off,out[i][1]+dx/l*off])}return r}
 function drawGame(c){drawRegions(c);c.lineJoin='round';
   const s=cam.s,far=s<.02;
-  if(mode==='edit'&&s>.05){c.fillStyle='#2f6fd614';c.strokeStyle='#2f6fd650';c.lineWidth=1;
-    for(const st of [...G.stops.values(),...edit.tmp.values()]){const r=CATCH*kAt(st.y)*s;c.beginPath();c.ellipse(PX(st.x,st.y),PY(st.x,st.y),r,r*SQ,0,0,7);c.fill();c.stroke()}}
+  {const ring=(st,strong)=>{const r=CATCH*kAt(st.y)*s;if(r<4)return;c.beginPath();c.ellipse(PX(st.x,st.y),PY(st.x,st.y),r,r*SQ,0,0,7);
+      c.fillStyle=strong?'#2f6fd626':'#2f6fd612';c.fill();c.setLineDash([Math.max(4,r*.08),Math.max(3,r*.06)]);c.strokeStyle=strong?'#1f4fa8cc':'#2f6fd670';c.lineWidth=strong?2:1.2;c.stroke();c.setLineDash([])};
+    if(mode==='edit'&&s>.02){const last=edit.L.stops.length?edit.L.stops[edit.L.stops.length-1]:null;for(const st of [...G.stops.values(),...edit.tmp.values()])if(st.id!==last)ring(st,edit.L.stops.includes(st.id));const ls=last!=null&&getStop(last);if(ls)ring(ls,true)}
+    else if(sel&&sel.type==='stop'){const st=G.stops.get(sel.id);if(st)ring(st,true)}}
   const all=edit?[...G.lines.filter(l=>l!==edit.orig),edit.L]:G.lines;
   const lw=far?3:Math.max(3,Math.min(7,s*8));
   for(const L of all){if(!L.segs||L.stops.length<2)continue;
