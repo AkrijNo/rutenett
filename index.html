@@ -551,7 +551,7 @@ function drawHouse(c,o,k,hh,col,roof,detail,egg){
   planes.sort((p,q)=>(p[1]*SA+p[2]*CA)-(q[1]*SA+q[2]*CA));
   for(const [pts,nx,ny] of planes)quadS(c,pts,shadeC(roof,litF(nx,ny)*1.05),ol,.8)}
 /* tajemství: v některých domech je jedno okno trochu jiné */
-const EGGS=[{lon:7.15606,lat:62.73569},{lon:7.66058,lat:62.79996},{lon:6.67005,lat:62.68194},{lon:6.63939,lat:62.69154},{lon:7.15561,lat:62.85544}];
+const EGGS=[{lon:9.66141,lat:59.15246},{lon:7.66058,lat:62.79996},{lon:6.63939,lat:62.69154},{lon:10.23795,lat:59.12691},{lon:6.67005,lat:62.68194},{lon:10.25425,lat:60.16476},{lon:11.49434,lat:64.01805},{lon:5.25694,lat:59.41850},{lon:10.77430,lat:62.27273},{lon:11.29576,lat:63.75282},{lon:6.65919,lat:58.29653},{lon:11.38780,lat:62.57641},{lon:7.15606,lat:62.73569},{lon:18.95371,lat:69.65120},{lon:7.15561,lat:62.85544},{lon:5.03750,lat:61.60008},{lon:8.95183,lat:60.70114}];
 for(const e of EGGS){const [x,y]=merc(e.lon,e.lat);e.x=x;e.y=y}
 // vzdálenost bodu od půdorysu (0 = uvnitř)
 function polyDist(b,T,e){const r=b.r,n=r.length;let ins=false,md=1e18;
