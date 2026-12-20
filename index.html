@@ -759,7 +759,7 @@ async function createStop(lon,lat){
   let name=base2===''&&base?base:town.name==='venkov'?(base||'Zastávka '+G.sid):(base&&base!==town.name?town.name+', '+base:town.name+(base?'':' '+G.sid));
   const [x,y]=merc(slo,sla);
   {const used=new Set([...G.stops.values(),...(edit?edit.tmp.values():[])].map(s=>s.name));if(used.has(name)){let k=2;while(used.has(name+' '+k))k++;name=name+' '+k}}
-  return{id:G.sid++,lon:slo,lat:sla,x,y,name,pop:an.pop,attr:an.attr,pois:an.pois,town:{name:town.name,lat:town.lat,lon:town.lon,pop:town.pop,key:town.key},wait:[],acc:0}}
+  return{id:isGuest()?--MP.tid:G.sid++,lon:slo,lat:sla,x,y,name,pop:an.pop,attr:an.attr,pois:an.pois,town:{name:town.name,lat:town.lat,lon:town.lon,pop:town.pop,key:town.key},wait:[],acc:0}}
 function cycleSeq(L){const s=L.stops;return L.loop?[...s,s[0]]:[...s,...s.slice(0,-1).reverse()]}
 const getStop=id=>G.stops.get(id)||(edit&&edit.tmp.get(id));
 // odstraní smyčky na otočení (trasa se vrátí k místu, kudy už jela)
@@ -1262,7 +1262,7 @@ async function hostMsg(c,m){
 function mpSend(m){if(!MP||!MP.conn||!MP.conn.open)return toast('Spojení se zakladatelem není aktivní.');MP.conn.send(m)}
 function mpJoin(code,onFail){
   code=String(code||'').trim().toUpperCase();if(!code)return;if(typeof Peer==='undefined')return toast('Knihovna pro spojení se nenačetla.');
-  const p=new Peer(PJOPT);MP={role:'guest',code,peer:p,q:Promise.resolve(),spd:0,first:true};
+  const p=new Peer(PJOPT);MP={role:'guest',code,peer:p,q:Promise.resolve(),spd:0,first:true,tid:0};
   const fail=t=>{toast(t);try{p.destroy()}catch(e){}MP=null;onFail&&onFail()};
   const to=setTimeout(()=>{if(MP&&MP.first)fail('Hru s kódem '+code+' se nepodařilo najít.')},15000);
   p.on('error',e=>{if(MP&&MP.first){clearTimeout(to);fail(e.type==='peer-unavailable'?'Hra s kódem '+code+' neexistuje nebo zakladatel není online.':'Spojení selhalo: '+(e.type||e))}});
