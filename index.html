@@ -1107,6 +1107,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Ma
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='r'||e.key==='R')setRot(cam.rot+1);if(e.key===' '){speed=speed?0:SPD0;setSpeedUI()}});
 function tap(X,Y){
   if(mode==='edit')return editTap(X,Y);
+  if(eggTap(X,Y))return;
   for(const L of G.lines)for(const b of L.buses){const [x,y]=busPos(L,b);if(Math.hypot(PX(x,y)-X,PY(x,y,4)-Y)<16)return selectBus(L,b)}
   let best=null,bd=22;for(const s of G.stops.values()){const d=Math.hypot(PX(s.x,s.y)-X,PY(s.x,s.y)-Y);if(d<bd){bd=d;best=s}}
   if(best)return selectStop(best);
@@ -1136,6 +1137,28 @@ function screenPath(pts,off){
   for(let i=0;i<n;i++){const X=PX(pts[i][0],pts[i][1]),Y=PY(pts[i][0],pts[i][1]);if(Math.abs(X-px)+Math.abs(Y-py)<2.5&&i<n-1)continue;out.push([X,Y]);px=X;py=Y}
   if(!off)return out;
   const r=[];for(let i=0;i<out.length;i++){const a=out[Math.max(0,i-1)],b=out[Math.min(out.length-1,i+1)];const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;r.push([out[i][0]-dy/l*off,out[i][1]+dx/l*off])}return r}
+
+/* ======================= velikonoční vajíčka ======================= */
+const EGGS=[{lon:7.15690,lat:62.73668,h:7,t:'Z okna se někdo dívá na autobusy. Možná čeká, až tudy povede tvoje linka.'}];
+for(const e of EGGS){const [x,y]=merc(e.lon,e.lat);e.x=x;e.y=y}
+function eggXY(e){return[PX(e.x,e.y),PY(e.x,e.y,e.h*kAt(e.y))]}
+function drawEggs(c){if(cam.s<.9)return;const now=performance.now()/1000,z=Math.min(2.4,cam.s/1.1);
+  for(const e of EGGS){const [X,Y]=eggXY(e);if(X<-60||X>W+60||Y<-60||Y>H+60)continue;
+    const w=16*z,hh=20*z;c.save();c.translate(X,Y);
+    c.fillStyle='#00000030';c.fillRect(-w/2+2*z,-hh/2+2*z,w,hh);
+    c.fillStyle='#f6f0e2';c.fillRect(-w/2-2*z,-hh/2-2*z,w+4*z,hh+4*z);
+    const g=c.createLinearGradient(0,-hh/2,0,hh/2);g.addColorStop(0,'#ffe9a8');g.addColorStop(1,'#f5c55a');c.fillStyle=g;c.fillRect(-w/2,-hh/2,w,hh);
+    c.save();c.beginPath();c.rect(-w/2,-hh/2,w,hh);c.clip();
+    const bob=Math.sin(now*1.3)*.6*z;
+    c.fillStyle='#3b3550';c.beginPath();c.arc(0,-hh*.08+bob,4.2*z,0,7);c.fill();
+    c.beginPath();c.ellipse(0,hh*.42+bob,8*z,7*z,0,Math.PI,0);c.fill();
+    const wave=(now%6)<1.4;if(wave){const a=Math.sin(now*12)*.5;c.strokeStyle='#3b3550';c.lineWidth=2.4*z;c.lineCap='round';c.beginPath();c.moveTo(5*z,hh*.2+bob);c.lineTo(7.5*z+Math.cos(-1.2+a)*5*z,hh*.2+bob+Math.sin(-1.2+a)*7*z);c.stroke()}
+    c.restore();
+    c.fillStyle='#c8553d';c.beginPath();c.moveTo(-w/2,-hh/2);c.quadraticCurveTo(-w*.15,-hh*.1,-w/2,hh*.15);c.fill();c.beginPath();c.moveTo(w/2,-hh/2);c.quadraticCurveTo(w*.15,-hh*.1,w/2,hh*.15);c.fill();
+    c.strokeStyle='#f6f0e2';c.lineWidth=1.6*z;c.beginPath();c.moveTo(-w/2,0);c.lineTo(-w/2+w*.18,0);c.moveTo(w/2,0);c.lineTo(w/2-w*.18,0);c.stroke();
+    c.fillStyle='#8a5a3c';c.fillRect(-w/2-3*z,hh/2+1*z,w+6*z,2.5*z);
+    c.restore()}}
+function eggTap(X,Y){if(cam.s<.9)return false;for(const e of EGGS){const [ex,ey]=eggXY(e),z=Math.min(2.4,cam.s/1.1);if(Math.abs(X-ex)<12*z&&Math.abs(Y-ey)<14*z){toast('👋 '+e.t);return true}}return false}
 function drawGame(c){drawRegions(c);c.lineJoin='round';
   const s=cam.s,far=s<.02;
   {const ring=(st,strong)=>{const r=CATCH*kAt(st.y)*s;if(r<4)return;c.beginPath();c.ellipse(PX(st.x,st.y),PY(st.x,st.y),r,r*SQ,0,0,7);
@@ -1165,6 +1188,7 @@ function drawGame(c){drawRegions(c);c.lineJoin='round';
     const n=st.wait.length;if(n&&!far){const dots=Math.min(n,10);for(let k=0;k<dots;k++){const p=st.wait[k];c.fillStyle=G.t-p.since>p.pat*.6?'#e2453c':p.m>25000?'#2f6fd6':'#25302f';c.beginPath();c.arc(X+r+5+(k%5)*5,Y-4+Math.floor(k/5)*6,2,0,7);c.fill()}
       if(n>10){c.font='600 11px Rubik,sans-serif';c.fillStyle='#25302f';c.textAlign='left';c.textBaseline='middle';c.fillText('+'+(n-10),X+r+30,Y-1)}}
     if(s>.3||(edit&&edit.L.stops.includes(st.id))){c.font='500 12px Rubik,sans-serif';c.textAlign='center';c.textBaseline='top';c.lineWidth=3.5;c.strokeStyle='#fffffff0';c.strokeText(st.name,X,Y+r+4);c.fillStyle='#25302f';c.fillText(st.name,X,Y+r+4)}}
+  drawEggs(c);
   if(edit&&edit.busy){const t=performance.now()/300;c.strokeStyle='#25302f';c.lineWidth=3;c.beginPath();c.arc(W/2,H/2-60,12,t,t+4);c.stroke()}}
 function shade(hex,f){const n=parseInt(hex.slice(1),16);return`rgb(${Math.round((n>>16)*f)},${Math.round((n>>8&255)*f)},${Math.round((n&255)*f)})`}
 /* ======================= start ======================= */
