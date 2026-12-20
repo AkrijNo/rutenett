@@ -1139,7 +1139,7 @@ function screenPath(pts,off){
   const r=[];for(let i=0;i<out.length;i++){const a=out[Math.max(0,i-1)],b=out[Math.min(out.length-1,i+1)];const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;r.push([out[i][0]-dy/l*off,out[i][1]+dx/l*off])}return r}
 
 /* ======================= velikonoční vajíčka ======================= */
-const EGGS=[{lon:7.15690,lat:62.73668,h:7,t:'Z okna se někdo dívá na autobusy. Možná čeká, až tudy povede tvoje linka.'}];
+const EGGS=[{lon:7.15606,lat:62.73569,h:7,t:'Z okna se někdo dívá na autobusy. Možná čeká, až tudy povede tvoje linka.'}];
 for(const e of EGGS){const [x,y]=merc(e.lon,e.lat);e.x=x;e.y=y}
 function eggXY(e){return[PX(e.x,e.y),PY(e.x,e.y,e.h*kAt(e.y))]}
 function drawEggs(c){if(cam.s<.9)return;const now=performance.now()/1000,z=Math.min(2.4,cam.s/1.1);
