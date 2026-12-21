@@ -67,6 +67,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .types button b{display:block}
 .types button small{color:var(--muted);font-size:12px;line-height:1.3;display:block}
 .types button.on{background:var(--ink);color:#fff}.types button.on small{color:#ffffffb0}
+.wq{margin-top:10px}.wq h4{margin:0 0 4px;font-size:14px}
+.wq .r{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 2.6em;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+.wq .r span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.wq .r i{font-style:normal;font-weight:700;color:#fff;border-radius:5px;padding:0 5px;margin-right:4px}
+.wq .bar{height:12px;border-radius:6px;background:#f0e9da;overflow:hidden}.wq .bar b{display:block;height:100%;border-radius:6px}.wq .r em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
 .stats div{background:#f5f0e5;border-radius:10px;padding:6px 8px}
 .stats b{display:block;font-size:17px}
@@ -125,7 +129,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 <div id="start">
   <div class="wrap">
     <h1>Rutenett Norge</h1>
-    <div class="ver">verze 26 · 21. 12. 2026</div>
+    <div class="ver">verze 27 · 21. 12. 2026</div>
     <p class="lead">Postav autobusovou síť celého Norska – od městských linek v Molde po dálkové spoje Oslo–Bergen přes hory a trajekty. Skutečná mapa, skutečné silnice, izometrický pohled.</p>
     <svg id="hero" viewBox="0 0 720 240" aria-hidden="true">
       <rect width="720" height="240" fill="#a9cde3"/>
@@ -1066,8 +1070,16 @@ function selectStop(s){
   const inter=s.wait.filter(p=>p.m>25000).length;
   openSheet(`<h3>${esc(s.name)}</h3><p>${lines.map(l=>`<b style="color:${COLORS[l.ci]}">${esc(lineLabel(l))}</b>`).join(' · ')||'Nepoužitá zastávka'} · ${esc(s.town.name)} (≈ ${fmt(s.town.pop)} obyv.)</p>
   <div class="stats"><div><b>${fmt(s.pop)}</b><small>obyvatel do 400 m</small></div><div><b>${fmt(s.attr)}</b><small>atraktivita</small></div><div><b>${s.wait.length}</b><small>čeká${inter?` (${inter} dálkově)`:''}</small></div></div>
-  ${pois?`<p style="margin-top:8px">V dosahu: ${esc(pois)}</p>`:''}<div class="row"><button class="btn" id="cl">Zavřít</button></div>`);
+  ${waitBars(s)}${pois?`<p style="margin-top:8px">V dosahu: ${esc(pois)}</p>`:''}<div class="row"><button class="btn" id="cl">Zavřít</button></div>`);
   $('cl').onclick=closeSheet;renderUI()}
+// čekající podle linky a směru (sloupce)
+function waitBars(s){if(!s.wait.length)return'';if(isGuest())return'';const hp=G.hop.get(s.id);if(!hp)return'';const cnt=new Map();
+  for(const p of s.wait){const f=hp.get(p.dest);if(!f)continue;const L=G.lines.find(l=>l.id===f.line);if(!L||!L.segs)continue;
+    let bi=-1,bt=Infinity;for(let i=0;i<L.segs.length;i++)if(L.segs[i].from===s.id){const t=rideFrom(L,i,f.alight);if(t<bt){bt=t;bi=i}}
+    let dir;if(L.loop)dir='okružní';else{const nf=L.stops.length-1,term=G.stops.get(bi<nf?L.stops[nf]:L.stops[0]);dir=term?'směr '+term.name.replace(/^[^,]+, /,''):''}
+    const k=L.id+'|'+dir;const e=cnt.get(k)||cnt.set(k,{L,dir,n:0}).get(k);e.n++}
+  const rows=[...cnt.values()].sort((a,b)=>b.n-a.n);if(!rows.length)return'';const mx=Math.max(...rows.map(r=>r.n));
+  return`<div class="wq"><h4>Čekající podle linky a směru</h4>${rows.map(r=>`<div class="r"><span><i style="background:${COLORS[r.L.ci]}">${esc(lineLabel(r.L))}</i>${esc(r.dir)}</span><div class="bar"><b style="width:${Math.max(4,r.n/mx*100)}%;background:${COLORS[r.L.ci]}"></b></div><em>${r.n}</em></div>`).join('')}</div>`}
 function buyBus(L){
   sel={type:'buy',id:L.id};const col=COLORS[L.ci],ks=Object.keys(BUSES).filter(k=>BUSES[k].lines.includes(L.type));
   openSheet(`<h3><i style="background:${col}">${esc(lineLabel(L))}</i>Koupit autobus</h3><div class="buys">${ks.map(k=>{const t=BUSES[k],lk=busLocked(k);
