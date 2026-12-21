@@ -81,7 +81,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .tabs,.sort{display:flex;gap:6px;margin:6px 0 8px;align-items:center;flex-wrap:wrap}.tabs button,.sort button{background:#f5f0e5;border-radius:10px;padding:6px 12px}.tabs button.on,.sort button.on{background:var(--ink);color:#fff}
 .sort .dir{font-size:13px}.sort .hint{font-size:12px;color:var(--muted);margin-left:auto}
 .st.lt th.so{cursor:pointer;white-space:nowrap;user-select:none}.st.lt th.on{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.st.lt th .dir{margin-left:3px;text-decoration:none;display:inline-block}
-.st tr.grp{cursor:pointer}.st tr.grp .chev{display:inline-block;width:16px;color:var(--muted)}.sort .sep{width:8px}
+.st tr.grp{cursor:pointer}.st tr[data-sid] td:first-child{white-space:normal;min-width:120px;max-width:170px;line-height:1.25}.st tr.grp .chev{display:inline-block;width:16px;color:var(--muted)}.sort .sep{width:8px}
 .st tr.grp td{background:#efe7d6;font-weight:700;border-top:2px solid #d9cdb4}.sort{font-size:13px;color:var(--muted)}
 .st{width:100%;border-collapse:collapse;font-size:13px}.st th{text-align:left;color:var(--muted);font-weight:500;padding:4px 6px;border-bottom:1px solid #0000001a}.st td{padding:6px;border-bottom:1px solid #0000000d;white-space:nowrap}.st tr[data-ln],.st tr[data-sid]{cursor:pointer}.st tr:hover td{background:#00000006}.st td i{display:inline-block;color:#fff;font-style:normal;font-weight:700;border-radius:6px;padding:0 6px}.st .neg{color:#e2453c}
 .sch{width:100%;max-height:160px}.leg{font-size:12px;color:var(--muted);margin:10px 0 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 8px}
@@ -169,7 +169,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       </ol>
       <p style="opacity:.8;font-size:13px;margin:8px 0 0">Hra potřebuje internet: mapu stahuje z OpenFreeMap a trasy počítá veřejný server OSRM. Velikosti měst jsou přibližné.</p>
     </details>
-    <div class="ver">verze 32 · 21. 12. 2026</div>
+    <div class="ver">verze 33 · 21. 12. 2026</div>
     </div>
   </div>
 </div>
@@ -1138,7 +1138,7 @@ function selectBus(L,b){sel={type:'bus',L,b};const ty=TYPES[L.type];const nx=G.s
 $('bReg').onclick=regionList;
 $('bStat').onclick=()=>{if(mode==='edit')return;showStats('all')};
 // seznam linek: seskupit podle regionu, obrácené pořadí
-const LST={grp:true,rev:false,col:new Set()};
+const LST={grp:true,rev:false,col:new Set()},SST={grp:true,rev:false,col:new Set()};
 // region linky = region, kde leží většina jejích zastávek (při shodě ten první)
 function lineReg(L){const c=new Map();let best=-1,bn=0;for(const id of L.stops){const s=G.stops.get(id);if(!s)continue;const r=regionAt(s.lon,s.lat);const n=(c.get(r)||0)+1;c.set(r,n);if(n>bn){bn=n;best=r}}return best}
 function showStats(tab,sort){
@@ -1167,15 +1167,26 @@ function showStats(tab,sort){
     else tb=rows.map(row).join('');
     body=`<div class="sort"><button data-grp class="${LST.grp?'on':''}">podle regionu</button><span class="hint">Řazení: klepni na nadpis sloupce</span></div>
     <table class="st lt"><tr>${TH('n','Linka')}${TH('b','Bus')}${TH('k','km')}${TH('x','Cestující')}${TH('i','Příjmy')}${TH('c','Náklady')}${TH('p','Zisk')}${TH('l','Obsaz.')}</tr>${tb||'<tr><td colspan="8">Zatím žádné linky</td></tr>'}</table>`}
-  if(tab==='stops'){const rows=(G.net||[]).map(s=>({s,lines:G.lines.filter(l=>l.stops.includes(s.id))}));const k=sort||'b';
-    rows.sort((a,b)=>k==='b'?(b.s.board||0)-(a.s.board||0):k==='w'?b.s.wait.length-a.s.wait.length:(b.s.lostN||0)-(a.s.lostN||0));
-    body=`<div class="sort">Řadit: <button data-so="b" class="${k==='b'?'on':''}">nastoupilo</button><button data-so="w" class="${k==='w'?'on':''}">čeká</button><button data-so="o" class="${k==='o'?'on':''}">odešlo</button></div>
-    <table class="st"><tr><th>Zastávka</th><th>Linky</th><th>Nastoupilo</th><th>Vystoupilo</th><th>Čeká</th><th>Odešlo</th></tr>${rows.slice(0,200).map(r=>`<tr data-sid="${r.s.id}"><td>${esc(r.s.name)}</td><td>${r.lines.map(l=>`<i style="background:${COLORS[l.ci]}">${esc(lineLabel(l))}</i>`).join(' ')}</td><td>${fmt(r.s.board||0)}</td><td>${fmt(r.s.arr||0)}</td><td>${r.s.wait.length}</td><td class="${(r.s.lostN||0)>0?'neg':''}">${fmt(r.s.lostN||0)}</td></tr>`).join('')||'<tr><td colspan="6">Zatím žádné zastávky</td></tr>'}</table>`}
+  if(tab==='stops'){const rows=(G.net||[]).map((s,ix)=>({s,ix,lines:G.lines.filter(l=>l.stops.includes(s.id)),reg:regionAt(s.lon,s.lat)}));const k=sort||'b';
+    // řazení klepnutím na nadpis sloupce; text (název) vzestupně, čísla sestupně; druhé klepnutí obrátí
+    const SO={b:r=>r.s.board||0,a:r=>r.s.arr||0,w:r=>r.s.wait.length,o:r=>r.s.lostN||0,l:r=>r.lines.length},txt=k==='z',dir=(txt?1:-1)*(SST.rev?-1:1),f=SO[k]||SO.b;
+    const cmp=(a,b)=>(txt?a.s.name.localeCompare(b.s.name,'nb'):f(a)-f(b))*dir||a.ix-b.ix;rows.sort(cmp);
+    const TH=(c,n)=>`<th data-so="${c}" class="so${k===c?' on':''}">${n}${k===c?`<b class="dir">${(dir<0)?'↓':'↑'}</b>`:''}</th>`;
+    const row=r=>`<tr data-sid="${r.s.id}"><td>${esc(r.s.name)}</td><td>${r.lines.map(l=>`<i style="background:${COLORS[l.ci]}">${esc(lineLabel(l))}</i>`).join(' ')}</td><td>${fmt(r.s.board||0)}</td><td>${fmt(r.s.arr||0)}</td><td>${r.s.wait.length}</td><td class="${(r.s.lostN||0)>0?'neg':''}">${fmt(r.s.lostN||0)}</td></tr>`;
+    let tb='';
+    if(SST.grp){const gs=new Map();for(const r of rows){if(!gs.has(r.reg))gs.set(r.reg,[]);gs.get(r.reg).push(r)}
+      const S=(a,g)=>a.reduce((s,r)=>s+g(r),0),gn=g=>g<0?'Mimo regiony':REGIONS[g].n;
+      const gl=[...gs.entries()].sort((a,b)=>txt?gn(a[0]).localeCompare(gn(b[0]),'nb')*dir:(S(a[1],f)-S(b[1],f))*dir);
+      for(const [g,a] of gl){const cl=SST.col.has(g),lost=S(a,r=>r.s.lostN||0),nl=new Set(a.flatMap(r=>r.lines)).size;
+        tb+=`<tr class="grp" data-gr="${g}"><td><b class="chev">${cl?'▸':'▾'}</b>${g<0?'Mimo regiony':esc(REGIONS[g].n)} <small>(${a.length})</small></td><td>${nl}</td><td>${fmt(S(a,r=>r.s.board||0))}</td><td>${fmt(S(a,r=>r.s.arr||0))}</td><td>${fmt(S(a,r=>r.s.wait.length))}</td><td class="${lost>0?'neg':''}">${fmt(lost)}</td></tr>`+(cl?'':a.slice(0,200).map(row).join(''))}}
+    else tb=rows.slice(0,200).map(row).join('');
+    body=`<div class="sort"><button data-grp class="${SST.grp?'on':''}">podle regionu</button><span class="hint">Řazení: klepni na nadpis sloupce</span></div>
+    <table class="st lt"><tr>${TH('z','Zastávka')}${TH('l','Linky')}${TH('b','Nastoupilo')}${TH('a','Vystoupilo')}${TH('w','Čeká')}${TH('o','Odešlo')}</tr>${tb||'<tr><td colspan="6">Zatím žádné zastávky</td></tr>'}</table>`}
   openSheet(`<h3>Statistiky</h3><div class="tabs">${T('all','Přehled')}${T('lines','Linky')}${T('stops','Zastávky')}</div>${body}<div class="row"><button class="btn" id="cl">Zavřít</button></div>`);
   for(const b of $('sheet').querySelectorAll('[data-tab]'))b.onclick=()=>showStats(b.dataset.tab);
-  for(const b of $('sheet').querySelectorAll('[data-so]'))b.onclick=()=>{const c=b.dataset.so;if(tab==='lines'){if(c===(sort||'p'))LST.rev=!LST.rev;else LST.rev=false}showStats(tab,c)};
-  {const g=$('sheet').querySelector('[data-grp]');if(g)g.onclick=()=>{LST.grp=!LST.grp;showStats(tab,sort)}}
-  for(const r of $('sheet').querySelectorAll('[data-gr]'))r.onclick=()=>{const g=+r.dataset.gr;if(LST.col.has(g))LST.col.delete(g);else LST.col.add(g);showStats(tab,sort)};
+  for(const b of $('sheet').querySelectorAll('[data-so]'))b.onclick=()=>{const c=b.dataset.so,X=tab==='lines'?LST:tab==='stops'?SST:null;if(X){if(c===(sort||(tab==='lines'?'p':'b')))X.rev=!X.rev;else X.rev=false}showStats(tab,c)};
+  {const g=$('sheet').querySelector('[data-grp]');if(g)g.onclick=()=>{const X=tab==='stops'?SST:LST;X.grp=!X.grp;showStats(tab,sort)}}
+  for(const r of $('sheet').querySelectorAll('[data-gr]'))r.onclick=()=>{const g=+r.dataset.gr,X=tab==='stops'?SST:LST;if(X.col.has(g))X.col.delete(g);else X.col.add(g);showStats(tab,sort)};
   for(const r of $('sheet').querySelectorAll('[data-ln]'))r.onclick=()=>{const L=G.lines.find(l=>l.id===+r.dataset.ln);if(L){focusLine(L);selectLine(L.id)}};
   for(const r of $('sheet').querySelectorAll('[data-sid]'))r.onclick=()=>{const s=G.stops.get(+r.dataset.sid);if(s){cam.x=s.x;cam.y=s.y;cam.s=Math.max(cam.s,.5);clampCam();selectStop(s)}};
   $('cl').onclick=closeSheet}
