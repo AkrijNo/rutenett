@@ -68,7 +68,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .stats b{display:block;font-size:17px}
 .stats small{color:var(--muted);font-size:12px}
 .rg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #0000000f}.rg>b{font-size:20px;color:#c9c2b2;line-height:1}.rg.done>b{color:#e0a21b}.rg small{display:block;color:var(--muted)}.rg .bar{display:block;margin:6px 0 2px;width:180px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.rg .bar i{display:block;height:100%;background:#2a9d5c}#goal{cursor:pointer}
-.buys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}.buys button{background:#f5f0e5;border-radius:12px;padding:10px;text-align:left;display:flex;flex-direction:column;gap:2px}.buys button:disabled{opacity:.55}.buys img{width:100%;height:56px;object-fit:contain;margin-bottom:4px}.buys small{color:var(--muted)}.buys .lk{color:#b5532a}.bimg{height:52px;margin:4px 0}.blist{margin-top:10px;display:flex;flex-direction:column;gap:6px}.blist h4{margin:0 0 2px;font-size:13px;color:var(--muted);font-weight:600}.brow{display:flex;align-items:center;gap:10px;background:#f5f0e5;border-radius:12px;padding:6px 8px;cursor:pointer}.brow.on{outline:2px solid var(--ink,#333)}.brow img{width:92px;height:34px;object-fit:contain;flex:none}.brow .bi{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.brow .bi b{font-size:13px}.brow .bi small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brow .bar{height:6px;border-radius:3px;background:#0000001a;overflow:hidden}.brow .bar i{display:block;height:100%}.brow .ib{flex:none;border-radius:9px;padding:5px 8px;background:#fff;font-size:12px}.brow .ib:disabled{opacity:.4}
+.buys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}.buys button{background:#f5f0e5;border-radius:12px;padding:10px;text-align:left;display:flex;flex-direction:column;gap:2px}.buys button:disabled{opacity:.55}.buys img{width:100%;height:56px;object-fit:contain;margin-bottom:4px}.buys small{color:var(--muted)}.buys .lk{color:#b5532a}.bimg{height:52px;margin:4px 0}.blist{margin-top:10px;display:flex;flex-direction:column;gap:6px}.stl{display:flex;flex-wrap:wrap;gap:4px 2px;align-items:center}.stl span{background:#f5f0e5;border-radius:9px;padding:2px 2px 2px 8px;display:inline-flex;align-items:center;gap:4px}.stl span.rm{background:#f7d9d2}.stl button{border-radius:7px;padding:1px 7px;background:#fff;font-size:12px;color:#8a3a2a}.stl i{font-style:normal;color:var(--muted);padding:0 2px}.blist h4{margin:0 0 2px;font-size:13px;color:var(--muted);font-weight:600}.brow{display:flex;align-items:center;gap:10px;background:#f5f0e5;border-radius:12px;padding:6px 8px;cursor:pointer}.brow.on{outline:2px solid var(--ink,#333)}.brow img{width:92px;height:34px;object-fit:contain;flex:none}.brow .bi{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.brow .bi b{font-size:13px}.brow .bi small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brow .bar{height:6px;border-radius:3px;background:#0000001a;overflow:hidden}.brow .bar i{display:block;height:100%}.brow .ib{flex:none;border-radius:9px;padding:5px 8px;background:#fff;font-size:12px}.brow .ib:disabled{opacity:.4}
 .tabs,.sort{display:flex;gap:6px;margin:6px 0 8px;align-items:center;flex-wrap:wrap}.tabs button,.sort button{background:#f5f0e5;border-radius:10px;padding:6px 12px}.tabs button.on,.sort button.on{background:var(--ink);color:#fff}.sort{font-size:13px;color:var(--muted)}
 .st{width:100%;border-collapse:collapse;font-size:13px}.st th{text-align:left;color:var(--muted);font-weight:500;padding:4px 6px;border-bottom:1px solid #0000001a}.st td{padding:6px;border-bottom:1px solid #0000000d;white-space:nowrap}.st tr[data-ln],.st tr[data-sid]{cursor:pointer}.st tr:hover td{background:#00000006}.st td i{display:inline-block;color:#fff;font-style:normal;font-weight:700;border-radius:6px;padding:0 6px}.st .neg{color:#e2453c}
 .sch{width:100%;max-height:160px}.leg{font-size:12px;color:var(--muted);margin:10px 0 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 8px}
@@ -998,7 +998,8 @@ function selectLine(id){
   let load=0,cap=0;for(const b of L.buses){load+=b.pax.length;cap+=busM(L,b).cap}let wait=0;if(isGuest())wait=L.waitN||0;else for(const s of L.stops)wait+=G.stops.get(s).wait.filter(p=>G.hop.get(s)?.get(p.dest)?.line===L.id).length;
   const h=x=>x>=60?Math.floor(x/60)+' h '+Math.round(x%60)+' min':Math.round(x)+' min';
   openSheet(`<h3><i style="background:${COLORS[L.ci]}">${esc(lineLabel(L))}</i>${ty.no} · ${L.loop?'okružní':'kyvadlová'}</h3>
-  <p>${L.stops.map(s=>esc(G.stops.get(s).name)).join(' → ')}</p>
+  ${(()=>{const can=(!G.pm||(L.own||0)===MEID)&&L.stops.length>2&&!L.busy,pend=rmPend&&rmPend.line===L.id&&performance.now()<rmPend.until?rmPend.stop:null;
+    return can?`<p class="stl">${L.stops.map(s=>`<span class="${s===pend?'rm':''}">${esc(G.stops.get(s).name)}<button data-rs="${s}" aria-label="Odebrat zastávku">${s===pend?'Odebrat?':'×'}</button></span>`).join('<i>→</i>')}</p>`:`<p>${L.stops.map(s=>esc(G.stops.get(s).name)).join(' → ')}${L.busy?' · přestavuji trasu…':''}</p>`})()}
   <div class="stats"><div><b>${L.km<100?L.km.toFixed(1):fmt(L.km)} km</b><small>délka trasy</small></div><div><b>${L.buses.length}</b><small>autobusy · ${cap} míst</small></div><div><b>${h(L.cycT)}</b><small>oběh</small></div>
   <div><b>${load}/${cap}</b><small>ve vozech</small></div><div><b>${wait}</b><small>čeká</small></div><div><b>${L.buses.length?h(L.cycT/L.buses.length):'–'}</b><small>interval</small></div></div>
   <div class="row"><button class="btn pri" id="ab">+ Autobus…</button><button class="btn" id="rb" ${L.buses.length<2?'disabled':''}>− Autobus</button><button class="btn" id="ex" ${L.loop?'disabled':''}>Prodloužit</button><button class="btn" id="fo">Ukázat</button><button class="btn red" id="dl">Zrušit</button><button class="btn" id="cl">Zavřít</button></div>
@@ -1007,6 +1008,9 @@ function selectLine(id){
     <div class="bi"><b>#${i+1} ${esc(m.n)}</b><small>${b.pax.length}/${m.cap} cestujících · ${b.dwell>0?'stojí v '+esc(G.stops.get(sg.from)?.name||''):'jede do '+esc(nx?nx.name:'')}</small>
     <div class="bar"><i style="width:${Math.round(oc*100)}%;background:${oc>.9?'#c8553d':oc>.6?'#e0a32e':'#5f9e57'}"></i></div></div>
     <button class="ib" data-fw="${i}">${fw?'Nesledovat':'Sledovat'}</button><button class="ib" data-sb="${i}" ${L.buses.length<2?'disabled':''} title="Prodat za ${kr(m.price*.5)}">Prodat</button></div>`}).join('')}</div>`);
+  for(const e of $('sheet').querySelectorAll('[data-rs]'))e.onclick=()=>{const sid=+e.dataset.rs;
+    if(!(rmPend&&rmPend.line===L.id&&rmPend.stop===sid&&performance.now()<rmPend.until)){rmPend={line:L.id,stop:sid,until:performance.now()+5000};selectLine(L.id);return}
+    rmPend=null;if(isGuest()){mpSend({op:'rmstop',line:L.id,stop:sid});L.busy=1;setTimeout(()=>{L.busy=0},15000);selectLine(L.id);return}removeStop(L,sid)};
   for(const e of $('sheet').querySelectorAll('[data-bi]'))e.onclick=()=>selectBus(L,L.buses[+e.dataset.bi]);
   for(const e of $('sheet').querySelectorAll('[data-fw]'))e.onclick=ev=>{ev.stopPropagation();const b=L.buses[+e.dataset.fw];if(follow&&follow.b===b){follow=null;selectLine(id);return}
     follow={L,b};if(cam.s<.5)cam.s=.9;closeSheet();toast('Kamera sleduje autobus. Posunutím mapy sledování ukončíš.')};
@@ -1018,6 +1022,19 @@ function selectLine(id){
   $('ex').onclick=()=>startEdit(L);$('fo').onclick=()=>focusLine(L);$('cl').onclick=closeSheet
   if(G.pm){const own=L.own||0;$('sheet').querySelector('h3').insertAdjacentHTML('beforeend',` <small class="own">· ${own===MEID?'tvoje linka':esc(G.pn[own]||'Hráč')}</small>`);
     if(own!==MEID){for(const k of ['ab','rb','ex','dl'])$(k)?.remove();for(const e of $('sheet').querySelectorAll('[data-sb]'))e.remove()}}}
+let rmPend=null;
+// odebrání zastávky z linky za provozu: trasa se přestaví, autobusy zůstanou na stejném místě oběhu
+async function removeStop(L,sid,quiet){if(L.busy||L.stops.length<=2||!L.stops.includes(sid))return false;
+  const ns=L.stops.filter(x=>x!==sid),loop=L.loop&&ns.length>=3,T={...L,stops:ns,loop};L.busy=1;if(sel&&sel.type==='line'&&sel.id===L.id)selectLine(L.id);
+  try{await buildCycle(T)}catch(e){L.busy=0;if(!quiet)toast('Trasu bez této zastávky se nepodařilo najít.');if(sel&&sel.type==='line'&&sel.id===L.id)selectLine(L.id);return false}
+  L.busy=0;if(!G.lines.includes(L))return false;
+  const C0=L.cycT,f=L.buses.map(b=>busPhase(L,b)/C0);
+  L.stops=ns;L.loop=loop;L.segs=T.segs;L.cycT=T.cycT;L.km=T.km;
+  let st=0;const ss=L.segs.map(s=>{const a=st;st+=s.T+.4;return a});
+  L.buses.forEach((b,k)=>{let p=f[k]*L.cycT,i=0;while(i<L.segs.length-1&&p>=ss[i+1])i++;b.i=i;b.t=Math.min(Math.max(0,p-ss[i]),L.segs[i].T-.01);b.dwell=0;
+    const n0=b.pax.length;b.pax=b.pax.filter(p=>p.alight!==sid&&L.stops.includes(p.alight));if(b.pax.length<n0)lose(n0-b.pax.length)});
+  rebuildNetwork();save();renderUI();stat.dirty=true;if(sel&&sel.type==='line'&&sel.id===L.id)selectLine(L.id);
+  if(!quiet)toast('Zastávka '+(G.stops.get(sid)?.name||'')+' odebrána z linky.');return true}
 function focusLine(L){let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;for(const s of L.stops){const t=G.stops.get(s);x0=Math.min(x0,t.x);x1=Math.max(x1,t.x);y0=Math.min(y0,t.y);y1=Math.max(y1,t.y)}
   cam.x=(x0+x1)/2;cam.y=(y0+y1)/2;const ext=Math.max(x1-x0,y1-y0,2000);cam.s=Math.min(W,H)/ext*.55;clampCam()}
 function selectStop(s){
@@ -1280,6 +1297,7 @@ async function hostMsg(c,m){
     ACT=pid;addBus(L,false,m.model);ACT=MEID;rebuildNetwork();save();renderUI()}
   else if(m.op==='sell'){if(!L||(L.own||0)!==pid||L.buses.length<2)return;const b=L.buses[m.idx];if(!b)return;
     L.buses=L.buses.filter(x=>x!==b);if(follow&&follow.b===b)follow=null;G.pm[pid]+=busM(L,b).price*.5;lose(b.pax.length);rebuildNetwork();save();renderUI()}
+  else if(m.op==='rmstop'){if(!L||(L.own||0)!==pid)return;const ok=await removeStop(L,m.stop,true);say(ok?'Zastávka odebrána z linky.':'Zastávku se nepodařilo odebrat.')}
   else if(m.op==='del'){if(!L||(L.own||0)!==pid)return;for(const b of L.buses)G.pm[pid]+=busM(L,b).price*.5;G.lines=G.lines.filter(l=>l!==L);
     if(sel&&sel.type==='line'&&sel.id===L.id)closeSheet();rebuildNetwork();save();renderUI()}
   else if(m.op==='line'){const cost=Math.max(0,+m.cost||0);if(G.pm[pid]<cost)return say('Nedostatek peněz');if(!TYPES[m.type]||!Array.isArray(m.stops)||m.stops.length<2)return;
