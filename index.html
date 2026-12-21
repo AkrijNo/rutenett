@@ -125,7 +125,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 <div id="start">
   <div class="wrap">
     <h1>Rutenett Norge</h1>
-    <div class="ver">verze 25 · 21. 12. 2026</div>
+    <div class="ver">verze 26 · 21. 12. 2026</div>
     <p class="lead">Postav autobusovou síť celého Norska – od městských linek v Molde po dálkové spoje Oslo–Bergen přes hory a trajekty. Skutečná mapa, skutečné silnice, izometrický pohled.</p>
     <svg id="hero" viewBox="0 0 720 240" aria-hidden="true">
       <rect width="720" height="240" fill="#a9cde3"/>
@@ -841,6 +841,9 @@ function rebuildNetwork(){
     // místní cíle (do 25 km)
     const ds=[];let tot=0;for(const [d] of first){const s=byId.get(d);const dd=hav(src.lat,src.lon,s.lat,s.lon);if(dd<350||dd>25000)continue;const w=(s.attr+s.pop/60+2)*Math.min(1,8000/dd);tot+=w;ds.push([d,tot])}
     src.dests=ds;src.dtot=tot;src.rate=ds.length?0.00016*src.pop+0.006*src.attr+0.02:0}
+  // obyvatele města počítat jen jednou: okruhy zastávek se překrývají, součet obyvatel zastávek nesmí přesáhnout ~1,25× obyvatel města
+  {const tp=new Map();for(const s of G.net){const k=s.town.key;tp.set(k,(tp.get(k)||0)+s.pop)}
+    for(const s of G.net){const k=Math.min(1,1.25*Math.max(s.town.pop||0,300)/(tp.get(s.town.key)||1));s.tk=k;s.rate*=k}}
   for(const s of G.stops.values())if(!used.has(s.id)){s.wait=[];s.rate=0;s.dests=null}
   // mezi městy (gravitační model)
   const byTown=new Map();for(const s of G.net){const k=s.town.key;(byTown.get(k)||byTown.set(k,[]).get(k)).push(s)}
@@ -851,7 +854,7 @@ function rebuildNetwork(){
   G.townCount=byTown.size;
   for(const s of G.net){const h=G.hop.get(s.id);s.wait=s.wait.filter(p=>h.has(p.dest))}
 }
-const DEM=0.1,SUBS=0.5; // poptávka (1 = původní hra) · příspěvek kraje jako podíl jízdného
+const DEM=0.1,SUBS=1.5; // poptávka (1 = původní hra) · příspěvek kraje jako podíl jízdného
 function demandF(h){return h<5?.1:h<6?.35:h<7?.9:h<9?1.7:h<14?1:h<15?1.2:h<17?1.6:h<19?1:h<22?.55:.22}
 function fare(m){const km=m/1000;return km<10?38:Math.round(38+(km-10)*1.5)}
 function pickW(list){let t=0;for(const s of list)t+=s.attr+s.pop/60+1;let r=Math.random()*t;for(const s of list){r-=s.attr+s.pop/60+1;if(r<=0)return s}return list[0]}
