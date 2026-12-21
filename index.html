@@ -1173,6 +1173,7 @@ function tap(X,Y){
   for(const L of G.lines)for(const b of L.buses){const [x,y]=busPos(L,b);if(Math.hypot(PX(x,y)-X,PY(x,y,4)-Y)<16)return selectBus(L,b)}
   let best=null,bd=22;for(const s of G.stops.values()){const d=Math.hypot(PX(s.x,s.y)-X,PY(s.x,s.y)-Y);if(d<bd){bd=d;best=s}}
   if(best)return selectStop(best);
+  {const L=lineAt(X,Y);if(L)return selectLine(L.id)}
   if(G.unl){const [x,y]=unproj(X,Y);const [lon,lat]=unmerc(x,y);const rg=regionAt(lon,lat);if(!regOpen(rg))return selectRegion(rg)}
   if(sel)closeSheet()}
 
@@ -1194,6 +1195,17 @@ function frame(now){
     ctx.drawImage(stat.cv,(W/2-W/2*sc+ox)*DPR,(H/2-H/2*sc+oy)*DPR,W*sc*DPR,H*sc*DPR)}
   ctx.setTransform(DPR,0,0,DPR,0,0);
   if(G)drawGame(ctx)}
+// klepnutí na čáru linky: nejbližší linka do ~14 px; opakované klepnutí na místo, kudy vede víc linek, přepíná mezi nimi
+function lineAt(X,Y){const far=cam.s<.02,lw=far?3:Math.max(3,Math.min(7,cam.s*8)),tol=Math.max(14,lw+8),hits=[];
+  for(const L of G.lines){if(!L.segs||L.stops.length<2)continue;let bd=tol;
+    for(const sg of L.segs){const p=screenPath(sg.pts,far?0:lw*.75);
+      for(let k=1;k<p.length;k++){const [ax,ay]=p[k-1],[bx,by]=p[k];if(Math.max(ax,bx)<X-bd||Math.min(ax,bx)>X+bd||Math.max(ay,by)<Y-bd||Math.min(ay,by)>Y+bd)continue;
+        const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(ax+dx*t-X,ay+dy*t-Y);if(d<bd)bd=d}}
+    if(bd<tol)hits.push([bd,L])}
+  if(!hits.length)return null;hits.sort((a,b)=>a[0]-b[0]);
+  const near=hits.filter(x=>x[0]<=hits[0][0]+6).map(x=>x[1]);
+  if(sel&&sel.type==='line'){const i=near.findIndex(L=>L.id===sel.id);if(i>=0)return near[(i+1)%near.length]}
+  return near[0]}
 function screenPath(pts,off){
   const out=[];let px=-1e9,py=-1e9;const n=pts.length;
   for(let i=0;i<n;i++){const X=PX(pts[i][0],pts[i][1]),Y=PY(pts[i][0],pts[i][1]);if(Math.abs(X-px)+Math.abs(Y-py)<2.5&&i<n-1)continue;out.push([X,Y]);px=X;py=Y}
