@@ -996,6 +996,12 @@ function renderUI(){
   for(const b of $('lines').querySelectorAll('[data-l]'))b.onclick=()=>{if(mode!=='edit')selectLine(+b.dataset.l)};
   hud()}
 let sheetMin=false,sheetKey='';
+// otevřená karta se průběžně obnovuje (ne během potvrzování nebo psaní)
+function refreshSheet(){const s=$('sheet');if(!s.classList.contains('show')||sheetMin||!G||mode==='edit')return;
+  if(s.querySelector('[data-c]')||s.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+  try{if(sel.type==='line')selectLine(sel.id);else if(sel.type==='stop'){const st=G.stops.get(sel.id);if(st)selectStop(st)}
+    else if(sel.type==='bus'){if(G.lines.includes(sel.L)&&sel.L.buses.includes(sel.b))selectBus(sel.L,sel.b)}
+    else if(sel.type==='stats')showStats(sel.tab,sel.sort);else if(sel.type==='region')selectRegion(sel.id);else if(sel.type==='mp')mpSheet()}catch(e){}}
 function openSheet(h){const s=$('sheet'),k=sel?sel.type+':'+(sel.id??''):'',same=k===sheetKey&&s.classList.contains('show'),st=same?s.scrollTop:0;if(!same)sheetMin=false;sheetKey=k;
   s.innerHTML=`<button class="shh" id="shh" aria-label="${sheetMin?'Rozbalit':'Sbalit'} kartu"><i></i></button>`+h;s.classList.add('show');s.classList.toggle('min',sheetMin);s.scrollTop=st;
   $('shh').onclick=()=>{sheetMin=!sheetMin;s.classList.toggle('min',sheetMin);s.scrollTop=0;$('shh').setAttribute('aria-label',sheetMin?'Rozbalit kartu':'Sbalit kartu')}}
@@ -1069,7 +1075,7 @@ function selectBus(L,b){sel={type:'bus',L,b};const ty=TYPES[L.type];const nx=G.s
 $('bReg').onclick=regionList;
 $('bStat').onclick=()=>{if(mode==='edit')return;showStats('all')};
 function showStats(tab,sort){
-  sel={type:'stats'};const T=(k,n)=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`;
+  sel={type:'stats',tab,sort};const T=(k,n)=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`;
   const days=Math.max(1/24,G.t/1440-.25),nb=G.lines.reduce((a,l)=>a+l.buses.length,0);let body='';
   if(tab==='all'){const H=(G.hist||[]).slice(-14),cur={d:Math.floor(G.t/1440)+1,inc:G.dInc||0,cost:G.dCost||0,del:G.dDel||0,cur:1},all=[...H,cur];
     const mx=Math.max(1,...all.map(x=>Math.max(x.inc,x.cost))),bw=Math.min(36,560/all.length);
@@ -1174,7 +1180,7 @@ function frame(now){
   const dtR=Math.min(.1,(now-(frame.l||now))/1000);frame.l=now;
   if(MP)mpFrame(now);
   if(G&&isGuest())guestStep(dtR);else if(G&&speed){let gm=dtR*speed;while(gm>0){const s=Math.min(.25,gm);step(s);gm-=s}}
-  if(G&&now-(frame.h||0)>300){frame.h=now;hud();checkGoal();if(sel&&sel.type==='line'&&now-(frame.sl||0)>2000){frame.sl=now;if($('sheet').classList.contains('show'))selectLine(sel.id)}}
+  if(G&&now-(frame.h||0)>300){frame.h=now;hud();checkGoal();if(sel&&now-(frame.sl||0)>1500){frame.sl=now;refreshSheet()}}
   if(G){if(!frame.sv)frame.sv=now;if(now-frame.sv>20000){save();frame.sv=now}}
   if(follow&&G){const {L,b}=follow;if(!G.lines.includes(L)||!L.buses.includes(b))follow=null;else{const [x,y]=busPos(L,b);cam.x=x;cam.y=y;
     if(stat.cam){const dx=(x-stat.cam.x)*cam.s,dy=(y-stat.cam.y)*cam.s;if(Math.hypot(dx,dy)>Math.min(W,H)*.2&&now-(frame.fr||0)>400){frame.fr=now;stat.dirty=true;stat.lastMove=0}}}}
