@@ -869,12 +869,15 @@ function lose(n){G.lost+=n;G.dLost=(G.dLost||0)+n;for(let i=0;i<n;i++)G.sat+=(0-
 function moveBus(L,b,dt){
   if(b.dwell>0){b.dwell-=dt;if(b.dwell>0)return;dt=-b.dwell;b.dwell=0}
   b.t+=dt;
-  while(b.t>=L.segs[b.i].T){b.t-=L.segs[b.i].T;b.i=(b.i+1)%L.segs.length;b.dwell=serve(L,b)+holdBus(L,b);if(b.dwell>0){b.t=0;break}}}
+  while(b.t>=L.segs[b.i].T){b.t-=L.segs[b.i].T;b.i=(b.i+1)%L.segs.length;b.dwell=Math.max(serve(L,b),holdBus(L,b));if(b.dwell>0){b.t=0;break}}}
 // vyrovnávání intervalů: když autobus dojede předchozí, chvíli počká na zastávce
 function busPhase(L,b){if(L.ssFor!==L.segs){let t=0;L.ss=L.segs.map(s=>{const a=t;t+=s.T+.4;return a});L.ssFor=L.segs}return L.ss[b.i]+b.t}
-function holdBus(L,b){const n=L.buses.length;if(n<2||!L.cycT)return 0;const C=L.cycT,target=C/n,p=busPhase(L,b);let gap=C;
-  for(const o of L.buses){if(o===b)continue;const g=((busPhase(L,o)-p)%C+C)%C;if(g>.01&&g<gap)gap=g}
-  return gap<target*.9?Math.min(target*.9-gap,target*.6,20):0}
+// oboustranné vyrovnání: autobus na zastávce počká, dokud odstup od autobusu před ním není stejný jako od autobusu za ním
+// (když se jeden zdrží, počkají i ostatní; autobus, který právě přijel, se řadí za ty, co už na zastávce stojí)
+function holdBus(L,b){const n=L.buses.length;if(n<2||!L.cycT)return 0;const C=L.cycT,target=C/n,p=busPhase(L,b)-b.t;let ahead=C,behind=C;
+  for(const o of L.buses){if(o===b)continue;let ga=((busPhase(L,o)-p)%C+C)%C;if(ga<1e-6||ga>C-1e-6)ga=0;const gb=ga===0?C:C-ga;
+    if(ga<ahead)ahead=ga;if(gb<behind)behind=gb}
+  const h=(behind-ahead)/2;return h>Math.max(.5,target*.05)?Math.min(h,target):0}
 function serve(L,b){
   const s=G.stops.get(L.segs[b.i].from);if(!s)return 0;let n=0;const ty=TYPES[L.type];
   b.pax=b.pax.filter(p=>{if(p.alight!==s.id)return true;n++;
