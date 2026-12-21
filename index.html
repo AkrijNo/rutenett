@@ -48,7 +48,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .chip i{min-width:26px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:12px;font-weight:700;padding:0 5px}
 .chip.on{outline:3px solid var(--ink)}
 .chip.add{background:var(--ink);color:#fff}
-#sheet{pointer-events:auto;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 4px 24px #00000026;display:none;max-height:52vh;overflow:auto}
+#sheet{pointer-events:auto;background:var(--card);border-radius:18px;padding:4px 14px 14px;box-shadow:0 4px 24px #00000026;display:none;max-height:52vh;overflow:auto;position:relative}
+#sheet .shh{display:block;width:100%;height:18px;margin:0 0 2px;background:none;position:sticky;top:-4px;z-index:2}#sheet .shh i{display:block;width:44px;height:5px;border-radius:3px;background:#0000002e;margin:6px auto}
+#sheet.min{max-height:70px;overflow:hidden}#sheet.min .shh i{background:#00000055}
+@media (max-height:760px),(max-width:600px){#sheet{max-height:40vh}}
+.stl .more{background:#fff;border-radius:9px;padding:2px 9px;font-size:13px;color:var(--ink)}
 #sheet.show{display:block}
 #sheet h3{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px}
 #sheet h3 i{min-width:28px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:12px;padding:0 5px}
@@ -991,15 +995,19 @@ function renderUI(){
   const nl=$('nl');if(nl)nl.onclick=startNewLine;
   for(const b of $('lines').querySelectorAll('[data-l]'))b.onclick=()=>{if(mode!=='edit')selectLine(+b.dataset.l)};
   hud()}
-function openSheet(h){const s=$('sheet');s.innerHTML=h;s.classList.add('show')}
-function closeSheet(){$('sheet').classList.remove('show');sel=null;renderUI()}
+let sheetMin=false,sheetKey='';
+function openSheet(h){const s=$('sheet'),k=sel?sel.type+':'+(sel.id??''):'',same=k===sheetKey&&s.classList.contains('show'),st=same?s.scrollTop:0;if(!same)sheetMin=false;sheetKey=k;
+  s.innerHTML=`<button class="shh" id="shh" aria-label="${sheetMin?'Rozbalit':'Sbalit'} kartu"><i></i></button>`+h;s.classList.add('show');s.classList.toggle('min',sheetMin);s.scrollTop=st;
+  $('shh').onclick=()=>{sheetMin=!sheetMin;s.classList.toggle('min',sheetMin);s.scrollTop=0;$('shh').setAttribute('aria-label',sheetMin?'Rozbalit kartu':'Sbalit kartu')}}
+function closeSheet(){$('sheet').classList.remove('show');sel=null;sheetKey='';sheetMin=false;renderUI()}
 function selectLine(id){
   const L=G.lines.find(l=>l.id===id);if(!L)return;sel={type:'line',id};renderUI();const ty=TYPES[L.type];
   let load=0,cap=0;for(const b of L.buses){load+=b.pax.length;cap+=busM(L,b).cap}let wait=0;if(isGuest())wait=L.waitN||0;else for(const s of L.stops)wait+=G.stops.get(s).wait.filter(p=>G.hop.get(s)?.get(p.dest)?.line===L.id).length;
   const h=x=>x>=60?Math.floor(x/60)+' h '+Math.round(x%60)+' min':Math.round(x)+' min';
   openSheet(`<h3><i style="background:${COLORS[L.ci]}">${esc(lineLabel(L))}</i>${ty.no} · ${L.loop?'okružní':'kyvadlová'}</h3>
   ${(()=>{const can=(!G.pm||(L.own||0)===MEID)&&L.stops.length>2&&!L.busy,pend=rmPend&&rmPend.line===L.id&&performance.now()<rmPend.until?rmPend.stop:null;
-    return can?`<p class="stl">${L.stops.map(s=>`<span class="${s===pend?'rm':''}">${esc(G.stops.get(s).name)}<button data-rs="${s}" aria-label="Odebrat zastávku">${s===pend?'Odebrat?':'×'}</button></span>`).join('<i>→</i>')}</p>`:`<p>${L.stops.map(s=>esc(G.stops.get(s).name)).join(' → ')}${L.busy?' · přestavuji trasu…':''}</p>`})()}
+    const open=stopsOpen.has(L.id)||L.stops.length<=5,vis=open?L.stops:[L.stops[0],L.stops[1],null,L.stops[L.stops.length-1]];
+    return can?`<p class="stl">${vis.map(s=>s===null?`<button class="more" data-so="1">+ ${L.stops.length-3} zastávek</button>`:`<span class="${s===pend?'rm':''}">${esc(G.stops.get(s).name)}<button data-rs="${s}" aria-label="Odebrat zastávku">${s===pend?'Odebrat?':'×'}</button></span>`).join('<i>→</i>')}${open&&L.stops.length>5?'<button class="more" data-so="0">sbalit</button>':''}</p>`:`<p>${vis.map(s=>s===null?`<button class="more" data-so="1">+ ${L.stops.length-3} zastávek</button>`:esc(G.stops.get(s).name)).join(' → ')}${open&&L.stops.length>5?' <button class="more" data-so="0">sbalit</button>':''}${L.busy?' · přestavuji trasu…':''}</p>`})()}
   <div class="stats"><div><b>${L.km<100?L.km.toFixed(1):fmt(L.km)} km</b><small>délka trasy</small></div><div><b>${L.buses.length}</b><small>autobusy · ${cap} míst</small></div><div><b>${h(L.cycT)}</b><small>oběh</small></div>
   <div><b>${load}/${cap}</b><small>ve vozech</small></div><div><b>${wait}</b><small>čeká</small></div><div><b>${L.buses.length?h(L.cycT/L.buses.length):'–'}</b><small>interval</small></div></div>
   <div class="row"><button class="btn pri" id="ab">+ Autobus…</button><button class="btn" id="rb" ${L.buses.length<2?'disabled':''}>− Autobus</button><button class="btn" id="ex" ${L.loop?'disabled':''}>Prodloužit</button><button class="btn" id="fo">Ukázat</button><button class="btn red" id="dl">Zrušit</button><button class="btn" id="cl">Zavřít</button></div>
@@ -1008,6 +1016,7 @@ function selectLine(id){
     <div class="bi"><b>#${i+1} ${esc(m.n)}</b><small>${b.pax.length}/${m.cap} cestujících · ${b.dwell>0?'stojí v '+esc(G.stops.get(sg.from)?.name||''):'jede do '+esc(nx?nx.name:'')}</small>
     <div class="bar"><i style="width:${Math.round(oc*100)}%;background:${oc>.9?'#c8553d':oc>.6?'#e0a32e':'#5f9e57'}"></i></div></div>
     <button class="ib" data-fw="${i}">${fw?'Nesledovat':'Sledovat'}</button><button class="ib" data-sb="${i}" ${L.buses.length<2?'disabled':''} title="Prodat za ${kr(m.price*.5)}">Prodat</button></div>`}).join('')}</div>`);
+  for(const e of $('sheet').querySelectorAll('[data-so]'))e.onclick=()=>{if(e.dataset.so==='1')stopsOpen.add(L.id);else stopsOpen.delete(L.id);selectLine(L.id)};
   for(const e of $('sheet').querySelectorAll('[data-rs]'))e.onclick=()=>{const sid=+e.dataset.rs;
     if(!(rmPend&&rmPend.line===L.id&&rmPend.stop===sid&&performance.now()<rmPend.until)){rmPend={line:L.id,stop:sid,until:performance.now()+5000};selectLine(L.id);return}
     rmPend=null;if(isGuest()){mpSend({op:'rmstop',line:L.id,stop:sid});L.busy=1;setTimeout(()=>{L.busy=0},15000);selectLine(L.id);return}removeStop(L,sid)};
@@ -1022,7 +1031,7 @@ function selectLine(id){
   $('ex').onclick=()=>startEdit(L);$('fo').onclick=()=>focusLine(L);$('cl').onclick=closeSheet
   if(G.pm){const own=L.own||0;$('sheet').querySelector('h3').insertAdjacentHTML('beforeend',` <small class="own">· ${own===MEID?'tvoje linka':esc(G.pn[own]||'Hráč')}</small>`);
     if(own!==MEID){for(const k of ['ab','rb','ex','dl'])$(k)?.remove();for(const e of $('sheet').querySelectorAll('[data-sb]'))e.remove()}}}
-let rmPend=null;
+let rmPend=null;const stopsOpen=new Set();
 // odebrání zastávky z linky za provozu: trasa se přestaví, autobusy zůstanou na stejném místě oběhu
 async function removeStop(L,sid,quiet){if(L.busy||L.stops.length<=2||!L.stops.includes(sid))return false;
   const ns=L.stops.filter(x=>x!==sid),loop=L.loop&&ns.length>=3,T={...L,stops:ns,loop};L.busy=1;if(sel&&sel.type==='line'&&sel.id===L.id)selectLine(L.id);
