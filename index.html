@@ -178,7 +178,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       </ol>
       <p style="opacity:.8;font-size:13px;margin:8px 0 0">Hra potřebuje internet: mapu stahuje z OpenFreeMap a trasy počítá veřejný server OSRM. Velikosti měst jsou přibližné.</p>
     </details>
-    <div class="ver">verze 48 · 22. 12. 2026</div>
+    <div class="ver">verze 49 · 22. 12. 2026</div>
     </div>
   </div>
 </div>
@@ -734,6 +734,26 @@ function routeAt(L,b,off){const S=SG(L,b);let i=b.i,s=S[i],d=Math.min(1,b.t/s.T)
   while(d>s.L&&g++<50){d-=s.L;i=(i+1)%S.length;s=S[i]}
   d=Math.max(0,Math.min(s.L,d));const c=s.cum;let lo=0,hi=c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(c[m]<=d)lo=m;else hi=m}
   const a=s.pts[lo],q=s.pts[hi]||a,t=Math.max(0,Math.min(1,(d-c[lo])/((c[hi]-c[lo])||1)));return[a[0]+(q[0]-a[0])*t,a[1]+(q[1]-a[1])*t]}
+// Obraty: hranice úseků, kde se linka vrací po stejné silnici (konečná, slepá zastávka). S.fold[i] = obrat na začátku úseku i.
+function segAt(s,d){const c=s.cum;let lo=0,hi=c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(c[m]<=d)lo=m;else hi=m}
+  const a=s.pts[lo],q=s.pts[hi]||a,t=(d-c[lo])/((c[hi]-c[lo])||1);return[a[0]+(q[0]-a[0])*t,a[1]+(q[1]-a[1])*t]} // za koncem pokračuje rovně
+function folds(L,S){if(S.fold)return S.fold;const n=S.length;return S.fold=S.map((s,i)=>{if(!L.loop&&(i===0||i===n/2))return true;
+  const e=S[(i-1+n)%n],k=kAt(s.pts[0][1]),r=Math.min(20*k,e.L,s.L),p=segAt(e,e.L-r),q=segAt(s,r);return Math.hypot(p[0]-q[0],p[1]-q[1])<r*.5})}
+const vehSc=(m,k)=>k*(m.rail?Math.max(1.5,34/(cam.s*k*Math.max(18,m.L*.5))):Math.max(1.9,34/(cam.s*k*Math.max(12,m.tram?m.L*.6:0))));
+// Kam vozidlo nakreslit: celé leží před obratem, čelem nejdál v koncovém bodě; dokud stojí, je natočené ve směru příjezdu.
+// v = poloha na trase, sh = posun středu, A/B = vzdálenost k obratu za vozidlem a před ním
+function vehPlace(L,b,h){const S=SG(L,b),F=folds(L,S),n=S.length;let v=b;
+  if(b.dwell>0&&F[b.i]){const j=(b.i-1+n)%n;v={i:j,t:S[j].T,r:b.r}}
+  const s=S[v.i],d=Math.min(1,v.t/s.T)*s.L;let A=d,B=s.L-d,j=v.i,g=0;
+  while(!F[j]&&A<2*h&&g++<50){j=(j-1+n)%n;A+=S[j].L}if(!F[j])A=Infinity;
+  j=(v.i+1)%n;g=0;while(!F[j]&&B<2*h&&g++<50){B+=S[j].L;j=(j+1)%n}if(!F[j])B=Infinity;
+  const sh=A+B<2*h?(B-A)/2:A<h?h-A:B<h?B-h:0;return{v,sh,A,B}}
+function vehAt(L,p,off){off+=p.sh;const o=Math.max(-p.A,Math.min(p.B,off));if(o===off)return routeAt(L,p.v,off);
+  const e=1e-3,w=off>o?1:-1,a=routeAt(L,p.v,o-w*e),q=routeAt(L,p.v,o-w*(e+kAt(a[1]))),l=Math.hypot(a[0]-q[0],a[1]-q[1])||1,x=Math.abs(off-o);
+  return[a[0]+(a[0]-q[0])/l*x,a[1]+(a[1]-q[1])/l*x]}
+// střed vozidla tak, jak je vidět na mapě
+function vehPos(L,b){const p=busPos(L,b);if(cam.s<.03)return p;
+  const M=busArt(b.m||busModel(L),COLORS[L.ci]).m,q=vehPlace(L,b,M.L/2*vehSc(M,kAt(p[1])));if(!q.sh&&q.v===b)return p;const r=vehAt(L,q,0);return[r[0],r[1],p[2]]}
 function busFaces(c,B,o,u0,u1,img0,img1,pose,opt){
   // jedna tuhá skříň (u0..u1 v metrech modelu od zádi), pose: střed, směr, měřítko
   const m=B.m,{cx,cy,dx,dy,sc}=pose,rx=-dy,ry=dx,hw=m.hw||1.28,Lh=(u1-u0)/2;
@@ -853,15 +873,15 @@ function drawBus(c,X,Y,a,L,b,lw,far){
   if(far||cam.s<.03){c.fillStyle='#fff';c.beginPath();c.arc(X,Y,far?4:5,0,7);c.fill();c.fillStyle=col;c.beginPath();c.arc(X,Y,far?2.6:3.5,0,7);c.fill();if(hl){c.strokeStyle='#25302f';c.lineWidth=2;c.beginPath();c.arc(X,Y,9,0,7);c.stroke()}return}
   const key=b.m||busModel(L),B=busArt(key,col),m=B.m,[x0,y0]=busPos(L,b),k=kAt(y0);
   // měřítko: skutečná velikost ×1.9, ale na obrazovce aspoň ~28 px délky
-  const sc=k*(m.rail?Math.max(1.5,34/(cam.s*k*Math.max(18,m.L*.5))):Math.max(1.9,34/(cam.s*k*Math.max(12,m.tram?m.L*.6:0))));
+  const sc=vehSc(m,k),pl=vehPlace(L,b,m.L/2*sc);
   const off=m.rail?0:lw*.75/cam.s; // vlak jede po ose trati
-  const F=isK(L)?null:ferryAt(L,b,sc),FP=F&&ferryParts(c,F);
+  const F=isK(L)?null:ferryAt(L,pl.v,sc),FP=F&&ferryParts(c,F);
   const bl=(m.bel||[]).map(x=>x+.3),cut=[0,...bl,m.L],segs=[];for(let i=cut.length-2;i>=0;i--)segs.push([cut[i],cut[i+1],i===cut.length-2?1:0,i===0?1:0]);
   const parts=segs.map(([u0,u1,fr,re])=>{const mid=(u0+u1)/2-m.L/2,half=(u1-u0)/2;
-    const p=routeAt(L,b,(mid+half)*sc),q=routeAt(L,b,(mid-half)*sc);let dx=p[0]-q[0],dy=p[1]-q[1];const l=Math.hypot(dx,dy);
+    const p=vehAt(L,pl,(mid+half)*sc),q=vehAt(L,pl,(mid-half)*sc);let dx=p[0]-q[0],dy=p[1]-q[1];const l=Math.hypot(dx,dy);
     if(l<1e-6){dx=Math.cos(a);dy=Math.sin(a)}else{dx/=l;dy/=l}
     let cx=(p[0]+q[0])/2-dy*off,cy=(p[1]+q[1])/2+dx*off,z=0;
-    if(F&&F.on>0){const w=F.on,e=F.rel+mid*sc,fx=F.cx+F.dx*e+FP.rx*.95*sc,fy=F.cy+F.dy*e+FP.ry*.95*sc;cx+=(fx-cx)*w;cy+=(fy-cy)*w;dx+=(F.dx-dx)*w;dy+=(F.dy-dy)*w;const n=Math.hypot(dx,dy)||1;dx/=n;dy/=n;z=FDECK*w}
+    if(F&&F.on>0){const w=F.on,e=F.rel+pl.sh+mid*sc,fx=F.cx+F.dx*e+FP.rx*.95*sc,fy=F.cy+F.dy*e+FP.ry*.95*sc;cx+=(fx-cx)*w;cy+=(fy-cy)*w;dx+=(F.dx-dx)*w;dy+=(F.dy-dy)*w;const n=Math.hypot(dx,dy)||1;dx/=n;dy/=n;z=FDECK*w}
     return{u0,u1,fr,re,pose:{cx,cy,dx,dy,sc,z}}});
   parts.sort((p,q)=>((p.pose.cx-cam.x)*SA+(p.pose.cy-cam.y)*CA)-((q.pose.cx-cam.x)*SA+(q.pose.cy-cam.y)*CA));
   if(FP)FP.back();
@@ -1676,7 +1696,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='
 function tap(X,Y){
   if(mode==='edit')return editTap(X,Y);
   if(pick&&sel&&sel.type==='pick')return pickTap(X,Y);pick=null;
-  for(const L of G.lines)for(const b of L.buses){const [x,y]=busPos(L,b);if(Math.hypot(PX(x,y)-X,PY(x,y,4)-Y)<16)return selectBus(L,b)}
+  for(const L of G.lines)for(const b of L.buses){const [x,y]=vehPos(L,b);if(Math.hypot(PX(x,y)-X,PY(x,y,4)-Y)<16)return selectBus(L,b)}
   let best=null,bd=22;for(const s of G.stops.values()){const d=Math.hypot(PX(s.x,s.y)-X,PY(s.x,s.y)-Y);if(d<bd){bd=d;best=s}}
   if(best)return selectStop(best);
   {const L=lineAt(X,Y);if(L)return selectLine(L.id)}
@@ -1692,7 +1712,7 @@ function frame(now){
   if(G&&isGuest())guestStep(dtR);else if(G&&speed){let gm=dtR*speed;while(gm>0){const s=Math.min(.25,gm);step(s);gm-=s}}
   if(G&&now-(frame.h||0)>300){frame.h=now;hud();checkGoal();if(sel&&now-(frame.sl||0)>1500){frame.sl=now;refreshSheet()}}
   if(G){if(!frame.sv)frame.sv=now;if(now-frame.sv>20000){save();frame.sv=now}}
-  if(follow&&G){const {L,b}=follow;if(!G.lines.includes(L)||!L.buses.includes(b))follow=null;else{const [x,y]=busPos(L,b);cam.x=x;cam.y=y;
+  if(follow&&G){const {L,b}=follow;if(!G.lines.includes(L)||!L.buses.includes(b))follow=null;else{const [x,y]=vehPos(L,b);cam.x=x;cam.y=y;
     // mapa se předkresluje kousek před autobusem ve směru jízdy; nová se kreslí, když ji autobus přejede o půl okraje
     const M=Math.min(stat.mx,stat.my)||60,sx=X=>X,dd=stat.cam?Math.hypot(PX(x,y)-PX(stat.cam.x,stat.cam.y),PY(x,y)-PY(stat.cam.x,stat.cam.y)):1e9,away=dd>(frame.pd??dd)+.01;frame.pd=dd;
     if((!stat.cam||(dd>M*.5&&away)||dd>M*1.1)&&now-(frame.fr||0)>200){frame.fr=now;frame.pd=undefined;try{stat.lead=routeAt(L,b,M/cam.s)}catch(e){stat.lead=null}stat.dirty=true;stat.lastMove=0}}}
@@ -1743,7 +1763,7 @@ function drawGame(c){drawRegions(c);if(trEditing())drawTracks(c);if(railEditing(
     st();c.strokeStyle='#ffffffd0';c.lineWidth=lw+3;c.stroke();
     c.strokeStyle=COLORS[L.ci];c.lineWidth=lw;if(edit&&L===edit.L)c.setLineDash([lw*2,lw*1.3]);c.stroke();c.setLineDash([]);
     if(sel&&sel.type==='line'&&sel.id===L.id){c.globalAlpha=.25;c.lineWidth=lw*3;c.stroke();c.globalAlpha=1}}
-  for(const L of G.lines){if(edit&&edit.orig===L)continue;if(!far&&lineOff(L))continue;for(const b of L.buses){const [x,y,a]=busPos(L,b);{const X=PX(x,y),Y=PY(x,y);const e=80+(!far&&FERS.length&&!isK(L)?s*kAt(y)*45:0);if(X<-e||X>W+e||Y<-e||Y>H+e)continue}drawBus(c,PX(x,y),PY(x,y),a,L,b,lw,far)}}
+  for(const L of G.lines){if(edit&&edit.orig===L)continue;if(!far&&lineOff(L))continue;for(const b of L.buses){const [x,y,a]=far?busPos(L,b):vehPos(L,b);{const X=PX(x,y),Y=PY(x,y);const e=80+(!far&&FERS.length&&!isK(L)?s*kAt(y)*45:0);if(X<-e||X>W+e||Y<-e||Y>H+e)continue}drawBus(c,PX(x,y),PY(x,y),a,L,b,lw,far)}}
   const stops=[...G.stops.values()];if(edit)stops.push(...edit.tmp.values());
   const used=new Map();for(const L of all)for(const id of L.stops)(used.get(id)||used.set(id,[]).get(id)).push(L.ci);
   const depth=t=>(t.x-cam.x)*SA+(t.y-cam.y)*CA;stops.sort((a,b)=>depth(a)-depth(b));
@@ -1977,7 +1997,7 @@ function langBar(){const b=$('lang');if(!b)return;b.innerHTML=[['cs','CZ'],['no'
   for(const e of b.querySelectorAll('[data-lang]'))e.onclick=()=>setLang(e.dataset.lang)}
 langBar();if(LANG!=='cs')i18all();
 
-window.__rt={FERS,ferOn,CON,conSheet,conDay,conLines,RSTN,drawRail,drawGame,RNET,routeRail,railStn,selectStop,rebuildNetwork,addBus,createStop,buildCycle,showStats,trPath,trSnap,TRX,editTap,selectLine,buyBus,startNewLine,finishEdit,selectBus,get edit_(){return edit},setSpeed:v=>speed=v,step,busArt,applyView,setLang,startPick,pickTap,get MP(){return MP},mpJoin,mpHost,importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
+window.__rt={vehPlace,vehAt,vehPos,vehSc,folds,FERS,ferOn,CON,conSheet,conDay,conLines,RSTN,drawRail,drawGame,RNET,routeRail,railStn,selectStop,rebuildNetwork,addBus,createStop,buildCycle,showStats,trPath,trSnap,TRX,editTap,selectLine,buyBus,startNewLine,finishEdit,selectBus,get edit_(){return edit},setSpeed:v=>speed=v,step,busArt,applyView,setLang,startPick,pickTap,get MP(){return MP},mpJoin,mpHost,importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
 }
 </script>
 </body>
