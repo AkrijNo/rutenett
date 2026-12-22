@@ -180,7 +180,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       </ol>
       <p style="opacity:.8;font-size:13px;margin:8px 0 0">Hra potřebuje internet: mapu stahuje z OpenFreeMap a trasy počítá veřejný server OSRM. Velikosti měst jsou přibližné.</p>
     </details>
-    <div class="ver">verze 54 · 22. 12. 2026</div>
+    <div class="ver">verze 55 · 22. 12. 2026</div>
     </div>
   </div>
 </div>
@@ -780,7 +780,7 @@ function busLocked(k){const n=BUSES[k].need;if(!n||!G.unl)return '';
 function busImg(k,col){const t=BUSTEX[k];if(t.rail&&t.L_m>60&&!t.crop){const w=parseFloat(t.R.match(/viewBox="0 0 ([\d.]+)/)[1]),v=w*30/t.L_m;t.crop=t.R.replace(/width="\d+"/,`width="${Math.round(v)}"`).replace(/viewBox="0 0 [\d.]+/,`viewBox="${(w-v).toFixed(1)} 0 ${v.toFixed(1)}`)}const sh=f=>{const n=parseInt(col.slice(1),16);return'#'+[n>>16,n>>8&255,n&255].map(v=>Math.min(255,Math.round(v*f)).toString(16).padStart(2,'0')).join('')};
   return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent((t.crop||t.R).replace(/__C(\d+)__/g,(q,p)=>sh(+p/100)).replace(/__C__/g,col))}
 // bod na trase linky ve vzdálenosti off (merc. m) od autobusu – přes hranice úseků
-function routeAt(L,b,off){const S=SG(L,b);let i=b.i,s=S[i],d=Math.min(1,b.t/s.T)*s.L+off,g=0;
+function routeAt(L,b,off){const S=SG(L,b);let i=b.i,s=S[i],d=segD(L,b,s)+off,g=0;
   while(d<0&&g++<50){i=(i-1+S.length)%S.length;s=S[i];d+=s.L}
   while(d>s.L&&g++<50){d-=s.L;i=(i+1)%S.length;s=S[i]}
   d=Math.max(0,Math.min(s.L,d));const c=s.cum;let lo=0,hi=c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(c[m]<=d)lo=m;else hi=m}
@@ -794,8 +794,8 @@ const vehSc=(m,k)=>k*(m.rail?Math.max(1.5,34/(cam.s*k*Math.max(18,m.L*.5))):Math
 // Kam vozidlo nakreslit: celé leží před obratem, čelem nejdál v koncovém bodě; dokud stojí, je natočené ve směru příjezdu.
 // v = poloha na trase, sh = posun středu, A/B = vzdálenost k obratu za vozidlem a před ním
 function vehPlace(L,b,h){const S=SG(L,b),F=folds(L,S),n=S.length;let v=b;
-  if(b.dwell>0&&F[b.i]){const j=(b.i-1+n)%n;v={i:j,t:S[j].T,r:b.r}}
-  const s=S[v.i],d=Math.min(1,v.t/s.T)*s.L;let A=d,B=s.L-d,j=v.i,g=0;
+  if(b.dwell>0&&F[b.i]){const j=(b.i-1+n)%n;v={i:j,t:S[j].T,r:b.r,m:b.m}}
+  const s=S[v.i],d=segD(L,v,s);let A=d,B=s.L-d,j=v.i,g=0;
   while(!F[j]&&A<2*h&&g++<50){j=(j-1+n)%n;A+=S[j].L}if(!F[j])A=Infinity;
   j=(v.i+1)%n;g=0;while(!F[j]&&B<2*h&&g++<50){B+=S[j].L;j=(j+1)%n}if(!F[j])B=Infinity;
   const sh=A+B<2*h?(B-A)/2:A<h?h-A:B<h?B-h:0;return{v,sh,A,B}}
@@ -867,7 +867,7 @@ async function ferRun(){if(ferBusy)return;ferBusy=true;
     await sleep(1000)}
   ferBusy=false}
 // Kde je trajekt pro daný autobus: u mola čeká, autobus najede na palubu a plují spolu.
-function ferryAt(L,b,sc){ferAsk(L);const s=SG(L,b)[b.i],R=ferOn(s);if(!R.length)return null;const d=Math.min(1,b.t/s.T)*s.L,len=FLEN*sc,h=len/2;
+function ferryAt(L,b,sc){ferAsk(L);const s=SG(L,b)[b.i],R=ferOn(s);if(!R.length)return null;const d=segD(L,b,s),len=FLEN*sc,h=len/2;
   for(const [d0,d1] of R){if(d<d0-len||d>d1+len)continue;
     const c=d1-d0>len?Math.max(d0+h,Math.min(d1-h,d)):(d0+d1)/2,p=routeAt(L,b,c-d),q0=routeAt(L,b,c-h*.9-d),q1=routeAt(L,b,c+h*.9-d);
     let dx=q1[0]-q0[0],dy=q1[1]-q0[1];const l=Math.hypot(dx,dy);if(l<1e-6)continue;dx/=l;dy/=l;
@@ -1204,7 +1204,7 @@ const bidir=L=>L.loop&&L.buses.length>1;
 // po změně počtu autobusů: autobus, kterému se změnil směr, se otočí na místě (stejná silnice, opačný úsek)
 function syncDirs(L){if(!L.segs)return;const n=L.segs.length;L.buses.forEach((b,k)=>{const want=dirOf(L,k);if((b.r||0)===want)return;
   const S=SG(L,b),s=S[b.i];b.i=n-1-b.i;b.t=Math.max(0,Math.min(s.T-.01,s.T-b.t));b.r=want})}
-function busPos(L,b){const s=SG(L,b)[b.i];const d=Math.min(1,b.t/s.T)*s.L;const c=s.cum;let lo=0,hi=c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(c[m]<=d)lo=m;else hi=m}
+function busPos(L,b){const s=SG(L,b)[b.i];const d=segD(L,b,s);const c=s.cum;let lo=0,hi=c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(c[m]<=d)lo=m;else hi=m}
   const a=s.pts[lo],q=s.pts[hi]||a,seg=(c[hi]-c[lo])||1,t=Math.max(0,Math.min(1,(d-c[lo])/seg));return[a[0]+(q[0]-a[0])*t,a[1]+(q[1]-a[1])*t,Math.atan2(q[1]-a[1],q[0]-a[0])]}
 function addBus(L,free,m){
   m=m&&BUSES[m]?m:busModel(L);const ty=BUSES[m];
@@ -1219,8 +1219,17 @@ function addBus(L,free,m){
 // rychlost vlaku na úseku vůči společnému základu; vk = kolikrát déle trvá skutečný oběh linky než základní
 const VCL={140:0,200:1,210:2,245:3};
 function spd(L,b,s){if(!s.dv)return 1;const i=VCL[busM(L,b).vm];return i===undefined?1:s.T/Math.max(.5,s.dv[i]/60)}
-// rychlost, kterou vozidlo právě jede po mapě (km/h); mezi dvěma zastávkami je stálá
-function kmh(L,b){if(b.dwell>0)return 0;const s=SG(L,b)[b.i];return s&&s.T?Math.round(s.km/s.T*60*spd(L,b,s)):0}
+// Rozjezd, stálá rychlost, brzdění. Simulace počítá jen čas na úseku (b.t); tady se z něj určí poloha, takže jízdní doby zůstávají stejné.
+// Zrychlení a brzdění v m/s²; když by na úseku nestačily nebo by vlak překročil své maximum, jsou úměrně prudší.
+const ACC={rail:[.8,.9],tram:[1,1.2],bus:[.9,1.1]};
+function ride(L,b,s){const [a,q]=ACC[L.type]||ACC.bus,t=s.T*60/spd(L,b,s),D=Math.max(1,s.km*1000),K=(1/a+1/q)/2,z=t*t-4*K*D;
+  let v=z>0?(t-Math.sqrt(z))/(2*K):2*D/t,g=1;const m=(busM(L,b).vm||999)/3.6;
+  if(z<=0||v>m){v=Math.max(Math.min(v,m),D/t*1.02);g=K*v*v/(v*t-D)}return{t,D,v,t1:v/a/g,t2:v/q/g}}
+function segD(L,b,s){const u=b.t/s.T;if(!(u>0))return 0;if(u>=1)return s.L;const r=ride(L,b,s),x=u*r.t,y=r.t-x;
+  return s.L/r.D*(x<r.t1?r.v*x*x/(2*r.t1):y<r.t2?r.D-r.v*y*y/(2*r.t2):r.v*(x-r.t1/2))}
+// rychlost, kterou vozidlo právě jede po mapě (km/h)
+function kmh(L,b){if(b.dwell>0)return 0;const s=SG(L,b)[b.i];if(!s||!s.T)return 0;const r=ride(L,b,s),x=Math.min(1,b.t/s.T)*r.t;return Math.round(3.6*r.v*Math.max(0,Math.min(1,x/r.t1,(r.t-x)/r.t2)))}
+function kmhUI(){const e=$('kmh');if(!e||!sel||sel.type!=='bus'||!SG(sel.L,sel.b)[sel.b.i])return;const t=kmh(sel.L,sel.b)+' km/h';if(e.textContent!==t)e.textContent=t}
 function vkOf(L){if(!L.segs||!L.segs.length||!L.segs[0].dv||!L.buses.length)return 1;let t=0;for(const b of L.buses)for(const s of L.segs)t+=s.T/spd(L,b,s)+.4;return t/L.buses.length/L.cycT}
 function rideFrom(L,i,stop,S=L.segs){let t=0;const n=S.length;for(let j=0;j<n;j++){const s=S[(i+j)%n];t+=s.T+.4;if(s.to===stop)return t}return Infinity}
 const AIRP=[['Oslo lufthavn',11.0969,60.1931,27.1],['Bergen lufthavn',5.228,60.29,6.7],['Trondheim lufthavn',10.917,63.4545,4.1],['Stavanger lufthavn',5.629,58.881,4],['Tromsø lufthavn',18.908,69.68,2.9],['Torp lufthavn',10.259,59.178,2.3],['Bodø lufthavn',14.367,67.272,1.9],['Ålesund lufthavn',6.115,62.56,1.1],['Kristiansand lufthavn',8.073,58.203,1.0],['Harstad/Narvik lufthavn',16.69,68.489,0.9],['Haugesund lufthavn',5.212,59.345,0.6],['Molde lufthavn',7.262,62.747,0.4],['Kristiansund lufthavn',7.828,63.115,0.3],['Alta lufthavn',23.356,69.978,0.4],['Kirkenes lufthavn',29.89,69.724,0.3]];
@@ -1613,7 +1622,7 @@ function buyBus(L){
   $('bk').onclick=()=>selectLine(L.id)}
 function selectBus(L,b){sel={type:'bus',L,b};const ty=TYPES[L.type];const nx=G.stops.get(SG(L,b)[b.i].to);
   const bm=busM(L,b);
-  openSheet(`<h3><i style="background:${COLORS[L.ci]}">${esc(lineLabel(L))}</i>${esc(bm.n)}</h3><img class="bimg" src="${busImg(b.m||busModel(L),COLORS[L.ci])}" alt=""><p>${esc(bm.ref)} · další zastávka ${esc(nx?nx.name:'')}</p><div class="stats"><div><b>${kmh(L,b)} km/h</b><small>${b.dwell>0?'stojí v zastávce':'rychlost'}</small></div>${bm.vm?`<div><b>${bm.vm} km/h</b><small>maximum</small></div>`:''}<div><b>${b.pax.length}/${bm.cap}</b><small>cestujících</small></div></div><div class="row"><button class="btn pri" id="fw">${follow&&follow.b===b?'Přestat sledovat':VW(L,'Sledovat autobus','Sledovat tramvaj','Sledovat vlak')}</button><button class="btn" id="sl">Linka</button><button class="btn" id="cl">Zavřít</button></div>`);
+  openSheet(`<h3><i style="background:${COLORS[L.ci]}">${esc(lineLabel(L))}</i>${esc(bm.n)}</h3><img class="bimg" src="${busImg(b.m||busModel(L),COLORS[L.ci])}" alt=""><p>${esc(bm.ref)} · další zastávka ${esc(nx?nx.name:'')}</p><div class="stats"><div><b id="kmh">${kmh(L,b)} km/h</b><small>${b.dwell>0?'stojí v zastávce':'rychlost'}</small></div>${bm.vm?`<div><b>${bm.vm} km/h</b><small>maximum</small></div>`:''}<div><b>${b.pax.length}/${bm.cap}</b><small>cestujících</small></div></div><div class="row"><button class="btn pri" id="fw">${follow&&follow.b===b?'Přestat sledovat':VW(L,'Sledovat autobus','Sledovat tramvaj','Sledovat vlak')}</button><button class="btn" id="sl">Linka</button><button class="btn" id="cl">Zavřít</button></div>`);
   $('fw').onclick=()=>{if(follow&&follow.b===b){follow=null;selectBus(L,b);return}follow={L,b};if(cam.s<.5)cam.s=.9;closeSheet();toast(VW(L,'Kamera sleduje autobus. Posunutím mapy sledování ukončíš.','Kamera sleduje tramvaj. Posunutím mapy sledování ukončíš.','Kamera sleduje vlak. Posunutím mapy sledování ukončíš.'))};
   $('sl').onclick=()=>selectLine(L.id);$('cl').onclick=closeSheet}
 $('bReg').onclick=regionList;$('bCon').onclick=()=>{if(sel&&sel.type==='con')closeSheet();else conSheet()};
@@ -1786,6 +1795,7 @@ function frame(now){
   const dtR=Math.min(.1,(now-(frame.l||now))/1000);frame.l=now;
   if(MP)mpFrame(now);
   if(G&&isGuest())guestStep(dtR);else if(G&&speed){let gm=dtR*speed;while(gm>0){const s=Math.min(.25,gm);step(s);gm-=s}}
+  if(G&&sel&&sel.type==='bus'&&now-(frame.km||0)>200){frame.km=now;kmhUI()}
   if(G&&now-(frame.h||0)>300){frame.h=now;hud();checkGoal();if(sel&&now-(frame.sl||0)>1500){frame.sl=now;refreshSheet()}}
   if(G){if(!frame.sv)frame.sv=now;if(now-frame.sv>20000){save();frame.sv=now}}
   if(follow&&G){const {L,b}=follow;if(!G.lines.includes(L)||!L.buses.includes(b))follow=null;else{const [x,y]=vehPos(L,b);cam.x=x;cam.y=y;
@@ -2079,7 +2089,7 @@ function langBar(){const b=$('lang');if(!b)return;b.innerHTML=[['cs','CZ'],['no'
   for(const e of b.querySelectorAll('[data-lang]'))e.onclick=()=>setLang(e.dataset.lang)}
 langBar();if(LANG!=='cs')i18all();
 
-window.__rt={kmh,ROT,spin,turnTo,rotDraw,get A(){return A},vehPlace,vehAt,vehPos,vehSc,folds,FERS,ferOn,CON,conSheet,conDay,conLines,RSTN,drawRail,drawGame,RNET,routeRail,railStn,selectStop,rebuildNetwork,addBus,createStop,buildCycle,showStats,trPath,trSnap,TRX,editTap,selectLine,buyBus,startNewLine,finishEdit,selectBus,get edit_(){return edit},setSpeed:v=>speed=v,step,busArt,applyView,setLang,startPick,pickTap,get MP(){return MP},mpJoin,mpHost,importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
+window.__rt={kmh,segD,ride,spd,ROT,spin,turnTo,rotDraw,get A(){return A},vehPlace,vehAt,vehPos,vehSc,folds,FERS,ferOn,CON,conSheet,conDay,conLines,RSTN,drawRail,drawGame,RNET,routeRail,railStn,selectStop,rebuildNetwork,addBus,createStop,buildCycle,showStats,trPath,trSnap,TRX,editTap,selectLine,buyBus,startNewLine,finishEdit,selectBus,get edit_(){return edit},setSpeed:v=>speed=v,step,busArt,applyView,setLang,startPick,pickTap,get MP(){return MP},mpJoin,mpHost,importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
 }
 </script>
 </body>
