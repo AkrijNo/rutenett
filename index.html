@@ -180,7 +180,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       </ol>
       <p style="opacity:.8;font-size:13px;margin:8px 0 0">Hra potřebuje internet: mapu stahuje z OpenFreeMap a trasy počítá veřejný server OSRM. Velikosti měst jsou přibližné.</p>
     </details>
-    <div class="ver">verze 55 · 22. 12. 2026</div>
+    <div class="ver">verze 56 · 22. 12. 2026</div>
     </div>
   </div>
 </div>
@@ -349,7 +349,7 @@ const cam={x:0,y:0,s:1e-4,rot:0,r2:0};let SHX=1,SHY=.35,PATY=1;
 let A=Math.PI/4,CA=Math.cos(A),SA=Math.sin(A);
 // 2D: pohled kolmo shora, sever nahoru, budovy jen jako půdorysy (výška ~0); otočení se pamatuje pro návrat do 3D
 let VIEW2D=false;try{VIEW2D=localStorage.getItem('rn2:2d')==='1'}catch(e){}
-function applyView(){SQ=VIEW2D?1:.5;HK=VIEW2D?1e-4:.82;ROT.on=false;ROT.anim=null;ROT.fade=0;setAngle();stat.cam=null;stat.dirty=true;stat.lastMove=0;
+function applyView(){SQ=VIEW2D?1:.5;HK=VIEW2D?1e-4:.82;ROT.on=false;ROT.anim=null;ROT.fade=ROT.hold=0;setAngle();stat.cam=null;stat.dirty=true;stat.lastMove=0;
   const b=document.getElementById('b2d');if(b){b.querySelector('text').textContent=VIEW2D?'3D':'2D';b.setAttribute('aria-label',VIEW2D?'Šikmý pohled 3D':'Pohled shora 2D')}
   requestAnimationFrame(()=>layoutTools())}
 function setView2D(on){VIEW2D=!!on;try{localStorage.setItem('rn2:2d',VIEW2D?'1':'0')}catch(e){}applyView()}
@@ -375,7 +375,7 @@ function rotEnd(){const r=rotQ(),k=Math.round(r);if(Math.abs(r-k)<.05&&Math.abs(
 function rotTick(now,dt){
   if(ROT.key)spin(ROT.key*dt*1.7);
   const a=ROT.anim;if(a){const t=Math.min(1,(now-a.t0)/a.ms),e=t<=0?0:1-(1-t)**3;spin(a.d*(e-a.done));a.done=e;if(t>=1){ROT.anim=null;const r=rotQ(),k=Math.round(r);if(Math.abs(r-k)<1e-3){if(VIEW2D)cam.r2=k%4;else cam.rot=k%4;setAngle()}}}
-  if(ROT.on&&!ROT.anim&&!ROT.key&&now-Math.max(ROT.last,stat.lastMove)>140){ROT.on=false;ROT.fade=now;stat.lead=null;renderStatic()}}
+  if(ROT.on&&!ROT.anim&&!ROT.key&&now-Math.max(ROT.last,stat.lastMove)>140){ROT.on=false;ROT.hold=now;stat.lead=null;renderStatic()}}
 function withView(v,fn){const o=[W,H,DPR,SQ,CA,SA];W=v.W??W;H=v.H??H;DPR=v.DPR??DPR;if(v.SQ){SQ=v.SQ}try{return fn()}finally{[W,H,DPR,SQ,CA,SA]=o}}
 const rotCv=(L,w,h)=>{if(L.cv.width!==w||L.cv.height!==h){L.cv.width=w;L.cv.height=h}return L.cv.getContext('2d')};
 const layCam=(L,w,h,q)=>Object.assign(L,{x:cam.x,y:cam.y,s:cam.s,A,SQ,w,h,q});
@@ -405,7 +405,7 @@ function unproj(X,Y){const rx=(X-W/2)/cam.s,ry=(Y-H/2)/(cam.s*SQ);return[cam.x+r
 function viewTf(c,x0,y0,u){ // affine: lokální (0..ext) → obrazovka × DPR
   const s=cam.s*u*DPR;c.setTransform(s*CA,s*SQ*SA,-s*SA,s*SQ*CA,DPR*PX(x0,y0),DPR*PY(x0,y0))}
 const NB=(()=>{const a=merc(NOR.lon0,NOR.lat1),b=merc(NOR.lon1,NOR.lat0);return{x0:a[0],y0:a[1],x1:b[0],y1:b[1]}})();
-function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;stat.mx=Math.round(W*SMARG);stat.my=Math.round(H*SMARG);stat.cv.width=(W+2*stat.mx)*DPR;stat.cv.height=(H+2*stat.my)*DPR;stat.cam=null;stat.dirty=true;smin()}
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;stat.mx=Math.round(W*SMARG);stat.my=Math.round(H*SMARG);stat.cv.width=(W+2*stat.mx)*DPR;stat.cv.height=(H+2*stat.my)*DPR;stat.cam=null;stat.dirty=true;smin();chReset()}
 function smin(){cam.smin=Math.min(W,H)/((NB.x1-NB.x0)*1.05)*1.25}
 function clampCam(){cam.s=Math.max(cam.smin||1e-5,Math.min(2.5,cam.s));cam.x=Math.max(NB.x0,Math.min(NB.x1,cam.x));cam.y=Math.max(NB.y0,Math.min(NB.y1,cam.y));stat.lastMove=performance.now();stat.dirty=true}
 function lookAt(lon,lat,s){const [x,y]=merc(lon,lat);cam.x=x;cam.y=y;cam.s=s;clampCam()}
@@ -441,14 +441,11 @@ function renderStatic(){
   if(!TPL)return;const w0=W,h0=H,c0=[cam.x,cam.y],ld=follow&&stat.lead;stat.lead=null;if(ld){cam.x=ld[0];cam.y=ld[1]}W+=2*stat.mx;H+=2*stat.my;try{renderStatic0()}finally{W=w0;H=h0;cam.x=c0[0];cam.y=c0[1]}stat.ver=(stat.ver||0)+1;window.__rsN=(window.__rsN||0)+1;prefetch()}
 function renderStatic0(){
   const c=stat.cv.getContext('2d');
-  c.setTransform(1,0,0,1,0,0);c.fillStyle=ST.none;c.fillRect(0,0,stat.cv.width,stat.cv.height);
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,stat.cv.width,stat.cv.height);
   const need=neededTiles(),leaves=[];
   const cx=W/2,cy=H/2;need.sort((a,b)=>{const ba=tileBox(...a),bb=tileBox(...b);return Math.hypot(PX(ba.x0,ba.y0)-cx,PY(ba.x0,ba.y0)-cy)-Math.hypot(PX(bb.x0,bb.y0)-cx,PY(bb.x0,bb.y0)-cy)});
   const {list,leaves:lv}=tileSet(need);leaves.push(...lv);
-  for(const t of list)drawTile(c,t.data,t.z,t.x,t.y);
   c.setTransform(DPR,0,0,DPR,0,0);
-  if(cam.s>.16)drawBuildings(c,leaves.filter(t=>t.z>=14));
-  drawPortals(c,leaves);
   drawPeaks(c,leaves);
   // POI podle důležitosti: uzly dopravy už při středním oddálení, velké cíle blíž, ostatní jen zblízka; na velké oddálení žádné
   {const tier=p=>POIT[p.type]||3,minS=[0,.03,.2,.6],ps=[],seen=new Set();
@@ -562,8 +559,8 @@ function demShade(z,x,y){const k=z+'/'+x+'/'+y;let d=DEMC.get(k);if(d){DEMC.dele
       else{o[q]=255;o[q+1]=246;o[q+2]=205;o[q+3]=Math.min(150,dd*420)}
       // vysoké polohy trochu světlejší a šedší (nad hranicí lesa)
       if(hx>900&&dd>=-.02){const t=Math.min(1,(hx-900)/700);o[q]=Math.round(o[q]*(1-t)+235*t);o[q+1]=Math.round(o[q+1]*(1-t)+232*t);o[q+2]=Math.round(o[q+2]*(1-t)+222*t);o[q+3]=Math.max(o[q+3],t*70)}}
-    g.putImageData(out,0,0);d.cv=cv;ROT.ver++;stat.dirty=true}catch(e){d.cv=null}};
-  const url=DEMURL.replace('{z}',z).replace('{x}',x).replace('{y}',y);im.onerror=()=>{};
+    g.putImageData(out,0,0);d.cv=cv;ROT.ver++}catch(e){d.cv=null;d.bad=true}};
+  const url=DEMURL.replace('{z}',z).replace('{x}',x).replace('{y}',y);im.onerror=()=>{d.bad=true};
   cachedFetch(url).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{const u=URL.createObjectURL(b);const ol=im.onload;im.onload=()=>{URL.revokeObjectURL(u);ol()};im.src=u}).catch(()=>{im.src=url});return null}
 function drawShade(c,T,z,x,y){if(x===undefined)return;const dz=Math.min(z,12),sh=z-dz,dx=x>>sh,dy=y>>sh;
   let cv=demShade(dz,dx,dy),zz=dz,xx=dx,yy=dy;
@@ -682,9 +679,10 @@ function polyDist(b,T,e){const r=b.r,n=r.length;let ins=false,md=1e18;
 const EGGB=new Map();const eggOf=b=>EGGB.get(b)||null;
 function drawBuildings(c,ts){
   const all=[];const pad=80;
-  for(const t of ts)for(const b of t.data.bld){const X=PX(b.cx,b.cy),Y=PY(b.cx,b.cy);if(X<-pad||X>W+pad||Y<-pad||Y>H+pad+b.h*cam.s*4)continue;all.push([b,t.data])}
+  for(const t of ts)for(const b of t.data.bld){const T=t.data;if(b.R===undefined){let m=0;for(let i=0;i<b.r.length;i+=2)m=Math.max(m,Math.hypot(T.x0+b.r[i]*T.u-b.cx,T.y0+b.r[i+1]*T.u-b.cy));b.R=m}
+    const X=PX(b.cx,b.cy),Y=PY(b.cx,b.cy),q=(b.R+b.h*T.k*.5+3*T.k)*cam.s+2;if(X<-q||X>W+q||Y<-q||Y>H+q+b.h*cam.s*4)continue;all.push([b,t.data])}
   if(!all.length)return;
-  EGGB.clear();if(cam.s>.9)for(const e of EGGS){let best=null,bd=25*kAt(e.y);const cand=[];for(const [b,T] of all){if(Math.abs(b.cx-e.x)>500||Math.abs(b.cy-e.y)>500)continue;if(!((obbOf(b,T)&&b.mh<=0)||b.h*T.k*cam.s*HK>14))continue;const d=polyDist(b,T,e);if(d<bd+3){if(d<bd-3)cand.length=0;cand.push([b,d]);if(d<bd){bd=d;best=b}}}if(best){const bb=(b,T)=>{let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(let i=0;i<b.r.length;i+=2){const x=T.x0+b.r[i]*T.u,y=T.y0+b.r[i+1]*T.u;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return[x0,y0,x1,y1]};const B=bb(best,all.find(x=>x[0]===best)[1]);for(const [b,T] of all){if(Math.abs(b.cx-best.cx)>300||Math.abs(b.cy-best.cy)>300)continue;const C=bb(b,T),ix=Math.min(B[2],C[2])-Math.max(B[0],C[0]),iy=Math.min(B[3],C[3])-Math.max(B[1],C[1]);if(ix>0&&iy>0&&polyDist(b,T,e)<=bd+4*kAt(e.y)&&ix*iy>.3*Math.min((B[2]-B[0])*(B[3]-B[1]),(C[2]-C[0])*(C[3]-C[1])))EGGB.set(b,e)}}}
+  EGGB.clear();if(cam.s>.9)for(const e of EGGS){let best=null,bd=25*kAt(e.y);const cand=[];if(!all.some(([b])=>Math.abs(b.cx-e.x)<500&&Math.abs(b.cy-e.y)<500))continue;const near=[];for(const t of tiles.values()){const T=t.data;if(t.state!==2||t.z!==14||!T||e.x<T.x0-500||e.x>T.x0+T.s+500||e.y<T.y0-500||e.y>T.y0+T.s+500)continue;t.used=performance.now();for(const b of T.bld)if(Math.abs(b.cx-e.x)<=1000&&Math.abs(b.cy-e.y)<=1000)near.push([b,T])}for(const [b,T] of near){if(Math.abs(b.cx-e.x)>500||Math.abs(b.cy-e.y)>500)continue;if(!((obbOf(b,T)&&b.mh<=0)||b.h*T.k*cam.s*HK>14))continue;const d=polyDist(b,T,e);if(d<bd+3){if(d<bd-3)cand.length=0;cand.push([b,d]);if(d<bd){bd=d;best=b}}}if(best){const bb=(b,T)=>{let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(let i=0;i<b.r.length;i+=2){const x=T.x0+b.r[i]*T.u,y=T.y0+b.r[i+1]*T.u;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return[x0,y0,x1,y1]};const B=bb(best,near.find(x=>x[0]===best)[1]);for(const [b,T] of near){if(Math.abs(b.cx-best.cx)>300||Math.abs(b.cy-best.cy)>300)continue;const C=bb(b,T),ix=Math.min(B[2],C[2])-Math.max(B[0],C[0]),iy=Math.min(B[3],C[3])-Math.max(B[1],C[1]);if(ix>0&&iy>0&&polyDist(b,T,e)<=bd+4*kAt(e.y)&&ix*iy>.3*Math.min((B[2]-B[0])*(B[3]-B[1]),(C[2]-C[0])*(C[3]-C[1])))EGGB.set(b,e)}}}
   const depth=b=>(b.cx-cam.x)*SA+(b.cy-cam.y)*CA;
   all.sort((p,q)=>depth(p[0])-depth(q[0]));
   const detail=cam.s>.9;c.lineJoin='round';
@@ -1788,6 +1786,70 @@ function tap(X,Y){
   if(G.unl){const [x,y]=unproj(X,Y);const [lon,lat]=unmerc(x,y);const rg=regionAt(lon,lat);if(!regOpen(rg))return selectRegion(rg)}
   if(sel)closeSheet()}
 
+
+/* ======================= krajina po kouscích =======================
+   Země a budovy se nekreslí jako jeden velký obraz, ale po čtvercích CHK.px × CHK.px bodů displeje. V jednom snímku se jich
+   nakreslí jen tolik, kolik se vejde do CHK.ms, hotové zůstávají v paměti (LRU) a při návratu se jen zobrazí.
+   Pohled = měřítko + natočení. Při přiblížení se starý pohled roztáhne a nový se kreslí přes něj. Pod tím je hrubý podklad (4× menší měřítko),
+   který kryje i okolí obrazovky, takže rychlý posun neukáže prázdné místo. Nápisy, ikony a vrcholy zůstávají ve vrstvě stat. */
+const CHK={m:new Map(),pool:[],v:null,pv:null,px:256,cost:8,end:0,chg:0,ls:0,la:0,n:0,cx:0,cy:0,dx:0,dy:0};
+const chView=s=>({k:s+'|'+A+'|'+SQ+'|'+DPR,s,A,SQ,CA,SA,cs:CHK.px/DPR});
+function chReset(){for(const c of CHK.m.values())if(c.cv)CHK.pool.push(c.cv);CHK.pool.length=Math.min(CHK.pool.length,8);CHK.m.clear();CHK.v=CHK.pv=null}
+const chGet=(v,i,j)=>{const k=v.k+'/'+i+'/'+j;let c=CHK.m.get(k);if(!c)CHK.m.set(k,c={k,v,i,j,cv:null,full:false,at:0,since:performance.now(),used:0});return c};
+// čtverce pohledu v, které zasahují do obrazovky zvětšené o m obrazovek
+function chRange(v,m){const k=v.s/cam.s,u=(cam.x*v.CA-cam.y*v.SA)*v.s,w=(cam.x*v.SA+cam.y*v.CA)*v.s*v.SQ,a=W*k*(.5+m),b=H*k*(.5+m);
+  return{u,w,i0:Math.floor((u-a)/v.cs),i1:Math.floor((u+a)/v.cs),j0:Math.floor((w-b)/v.cs),j1:Math.floor((w+b)/v.cs)}}
+function chList(v,m,skip){const r=chRange(v,m),o=[];for(let i=r.i0;i<=r.i1;i++)for(let j=r.j0;j<=r.j1;j++){if(skip&&i>=skip.i0&&i<=skip.i1&&j>=skip.j0&&j<=skip.j1)continue;
+    o.push([Math.hypot((i+.5)*v.cs-r.u-CHK.dx*W*.35,(j+.5)*v.cs-r.w-CHK.dy*H*.35),i,j])}
+  return o.sort((a,b)=>a[0]-b[0]).map(q=>chGet(v,q[1],q[2]))}
+// provést fn s kamerou uprostřed čtverce
+function chCam(c,fn){const v=c.v,x=cam.x,y=cam.y,s=cam.s,rx=(c.i+.5)*v.cs/v.s,ry=(c.j+.5)*v.cs/(v.s*v.SQ);
+  cam.x=rx*CA+ry*SA;cam.y=-rx*SA+ry*CA;cam.s=v.s;try{return withView({W:v.cs,H:v.cs},fn)}finally{cam.x=x;cam.y=y;cam.s=s}}
+// dlaždice pro čtverec: nejdřív ty pod ním, s okrajem i ty, ze kterých sem zasahují budovy
+function chTiles(c){if(c.need)return c.need;return c.need=chCam(c,()=>{const z=wantZ(),n=2**z,s=WORLD/n,q=(m,b)=>{
+    const p=[[-m,-m],[W+m,-m],[-m,H+b],[W+m,H+b]].map(([a,d])=>unproj(a,d)),xs=p.map(e=>e[0]),ys=p.map(e=>e[1]),o=[],cl=v=>Math.max(0,Math.min(n-1,Math.floor((v+HALF)/s)));
+    for(let x=cl(Math.min(...xs));x<=cl(Math.max(...xs));x++)for(let y=cl(Math.min(...ys));y<=cl(Math.max(...ys));y++){const t=tileBox(z,x,y),e=[[t.x0,t.y0],[t.x0+t.s,t.y0],[t.x0,t.y0+t.s],[t.x0+t.s,t.y0+t.s]].map(([a,d])=>[PX(a,d),PY(a,d)]);
+      if(Math.max(...e.map(d=>d[0]))<-m||Math.min(...e.map(d=>d[0]))>W+m||Math.max(...e.map(d=>d[1]))<-m||Math.min(...e.map(d=>d[1]))>H+b)continue;o.push([z,x,y])}return o};
+    return{g:q(2,2),b:cam.s>.16&&z>=14?q(60,Math.max(90,60*kAt(cam.y)*cam.s*HK)):z>=12?q(40,60):null}})}
+// jsou stažené dlaždice i reliéf? (zároveň si o ně řekne)
+function chReady(c){const n=chTiles(c);let ok=true,g=0;for(const [z,x,y] of n.g){const t=getTile(z,x,y);if(t.state<2)ok=false;else if(++g&&t.state===2){const d=Math.min(z,12),h=z-d;if(demShade(d,x>>h,y>>h)||DEMC.get(d+'/'+(x>>h)+'/'+(y>>h)).bad)g++;else ok=false}}
+  if(n.b)for(const [z,x,y] of n.b)if(getTile(z,x,y).state<2)ok=false;else g++;c.got=g;return ok}
+function chDraw(c,full){const t0=performance.now(),px=CHK.px;if(!c.cv){c.cv=CHK.pool.pop()||document.createElement('canvas');if(c.cv.width!==px)c.cv.width=c.cv.height=px}
+  const n=chTiles(c);chCam(c,()=>{const g=c.cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle=ST.none;g.fillRect(0,0,px,px);
+    for(const t of tileSet(n.g).list)drawTile(g,t.data,t.z,t.x,t.y);g.setTransform(DPR,0,0,DPR,0,0);
+    if(n.b){const lv=tileSet(n.b).leaves;if(cam.s>.16)drawBuildings(g,lv.filter(t=>t.z>=14));drawPortals(g,lv)}});
+  c.full=full;c.drew=c.got;c.at=performance.now();CHK.cost+=(c.at-t0-CHK.cost)*.2;CHK.n++;stat.ver=(stat.ver||0)+1}
+const chDone=()=>{const v=CHK.v;if(!v)return false;const r=chRange(v,0);for(let i=r.i0;i<=r.i1;i++)for(let j=r.j0;j<=r.j1;j++){const c=CHK.m.get(v.k+'/'+i+'/'+j);if(!c||!c.cv)return false}return true};
+function chTick(now){
+  if(cam.s!==CHK.ls||A!==CHK.la){CHK.ls=cam.s;CHK.la=A;CHK.chg=now}
+  // směr posunu: kousky ve směru jízdy mají přednost
+  {const X=(cam.x-CHK.cx)*cam.s,Y=(cam.y-CHK.cy)*cam.s,d=Math.hypot(X,Y),e=d>.3?1/d:0;const dx=(X*CA-Y*SA)*e,dy=(X*SA+Y*CA)*e;CHK.dx+=(dx-CHK.dx)*.1;CHK.dy+=(dy-CHK.dy)*.1;CHK.cx=cam.x;CHK.cy=cam.y;if(d>.3)CHK.mv=now}
+  if(ROT.on){ROT.hold=0;return}
+  const v=chView(cam.s);if(!CHK.v||(CHK.v.k!==v.k&&(now-CHK.chg>130||CHK.v.A!==A||CHK.v.SQ!==SQ))){CHK.pv=CHK.v;CHK.v=v}
+  const V=CHK.v,moving=now-(CHK.mv||0)<120||now-CHK.chg<130,ms=moving?6:11,vis=chRange(V,0),low=V.s/4>Math.max(cam.smin,4e-4)?chView(V.s/4):null;CHK.low=low;
+  if(low&&(low.A!==V.A||low.SQ!==V.SQ))return;
+  const seen=chList(V,0);for(const c of seen)c.used=now;let lo=[];if(low){lo=chList(low,1);for(const c of lo)c.used=now}
+  // po drahém kousku nechat snímek volný, aby posun zůstal plynulý
+  if(moving&&CHK.cost>5&&now-CHK.end<CHK.cost*1.5){return}
+  const t0=performance.now();let k=0;
+  const go=(l,vis)=>{for(const c of l){if(c.full)continue;const ok=chReady(c),t=performance.now();
+      if(!ok&&(c.cv?t-c.at<700:t-c.since<(vis&&!low?150:900)))continue;
+      if(!ok&&c.cv&&c.drew===c.got)continue; // od minula nic nepřibylo
+      chDraw(c,ok);c.used=now;if(++k>=(moving?1:4)||performance.now()-t0+CHK.cost>ms)return true}return false};
+  if(!(go(seen.filter(c=>!c.cv),true)||go(lo,false)||go(seen,true))){const wait=seen.filter(c=>!c.full);
+    // okolí až po obrazovce; při stahování mají přednost dlaždice uprostřed obrazovky
+    if(!wait.length)go(chList(V,moving?.3:.6,vis),false);else{const u=performance.now();wait.forEach((c,i)=>{for(const [z,x,y] of chTiles(c).g){const t=getTile(z,x,y);if(t.state===0)t.used=u+(wait.length-i)*.01}})}}
+  if(k)CHK.end=performance.now();
+  // úklid nejdéle nepoužitých
+  const cap=Math.max(60,Math.round((seen.length+lo.length)*4)),mx=Math.min(cap,Math.round(160e6/(CHK.px*CHK.px*4)));
+  if(CHK.m.size>mx*1.1){const a=[...CHK.m.values()].sort((p,q)=>p.used-q.used);for(const c of a.slice(0,CHK.m.size-mx)){if(c.used===now)break;CHK.m.delete(c.k);if(c.cv&&CHK.pool.length<24)CHK.pool.push(c.cv)}}}
+// položit hotové čtverce pohledu na obrazovku (stejné natočení, měřítko může být jiné)
+function chBlit(c,v){if(!v||v.A!==A||v.SQ!==SQ)return;const k=cam.s/v.s,r=chRange(v,0),z=CHK.px*k,q=k===1?Math.round:x=>x;
+  const X=q(W/2*DPR-r.u*k*DPR),Y=q(H/2*DPR-r.w*k*DPR);c.setTransform(1,0,0,1,0,0);
+  for(let i=r.i0;i<=r.i1;i++)for(let j=r.j0;j<=r.j1;j++){const e=CHK.m.get(v.k+'/'+i+'/'+j);if(!e||!e.cv)continue;
+    const x0=Math.round(X+i*z),y0=Math.round(Y+j*z);c.drawImage(e.cv,x0,y0,Math.round(X+(i+1)*z)-x0,Math.round(Y+(j+1)*z)-y0)}}
+function chShow(c){const done=chDone();if(!done||CHK.v.k!==chView(cam.s).k){chBlit(c,CHK.low);if(!done)chBlit(c,CHK.pv)}chBlit(c,CHK.v)}
+
 /* ======================= vykreslení ======================= */
 function frame(now){
   requestAnimationFrame(frame);
@@ -1802,13 +1864,16 @@ function frame(now){
     // mapa se předkresluje kousek před autobusem ve směru jízdy; nová se kreslí, když ji autobus přejede o půl okraje
     const M=Math.min(stat.mx,stat.my)||60,sx=X=>X,dd=stat.cam?Math.hypot(PX(x,y)-PX(stat.cam.x,stat.cam.y),PY(x,y)-PY(stat.cam.x,stat.cam.y)):1e9,away=dd>(frame.pd??dd)+.01;frame.pd=dd;
     if((!stat.cam||(dd>M*.5&&away)||dd>M*1.1)&&now-(frame.fr||0)>200){frame.fr=now;frame.pd=undefined;try{stat.lead=routeAt(L,b,M/cam.s)}catch(e){stat.lead=null}stat.dirty=true;stat.lastMove=0}}}
-  rotTick(now,dtR);
-  if(!ROT.on&&stat.dirty&&now-stat.lastMove>130&&(!follow||stat.lead||now-(frame.rs||0)>700)){frame.rs=now;renderStatic()}
-  {const ck=cam.x+','+cam.y+','+cam.s+','+cam.rot+','+(stat.cam&&stat.cam.s)+','+mode+','+(sel&&sel.type)+','+(sel&&sel.id)+','+stat.ver,idle=ck===frame.ck&&now-(frame.inp||0)>1200&&!follow&&!ROT.on&&!ROT.fade;frame.ck=ck;
+  rotTick(now,dtR);chTick(now);
+  if(ROT.hold&&!ROT.on&&(chDone()||now-ROT.hold>3000)){ROT.hold=0;ROT.fade=now}
+  const ovr=stat.cam&&now-(frame.rs||0)>250&&Math.max(Math.abs(PX(stat.cam.x,stat.cam.y)-W/2)/(stat.mx||1),Math.abs(PY(stat.cam.x,stat.cam.y)-H/2)/(stat.my||1))>.6;
+  if(!ROT.on&&stat.dirty&&(ovr||now-stat.lastMove>130&&now-(frame.rs||0)>250)&&(!follow||stat.lead||now-(frame.rs||0)>700)){frame.rs=now;renderStatic()}
+  {const ck=cam.x+','+cam.y+','+cam.s+','+cam.rot+','+(stat.cam&&stat.cam.s)+','+mode+','+(sel&&sel.type)+','+(sel&&sel.id)+','+stat.ver,idle=ck===frame.ck&&now-(frame.inp||0)>1200&&!follow&&!ROT.on&&!ROT.fade&&!ROT.hold;frame.ck=ck;
     if(idle&&now-(frame.dr||0)<((speed&&G)||(MP&&isGuest())?33:500))return;frame.dr=now}
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=ST.none;ctx.fillRect(0,0,cv.width,cv.height);
-  const fd=ROT.fade?(now-ROT.fade)/220:1;if(ROT.on||fd<1)rotDraw(ctx,now,ROT.on);if(fd>=1)ROT.fade=0;
-  if(!ROT.on&&stat.cam&&stat.cam.A===A){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=Math.max(0,Math.min(1,fd));const sc=cam.s/stat.cam.s,ddx=stat.cam.x-cam.x,ddy=stat.cam.y-cam.y;
+  const fd=ROT.fade?(now-ROT.fade)/220:1;if(ROT.on||ROT.hold||fd<1)rotDraw(ctx,now,ROT.on);if(fd>=1)ROT.fade=0;
+  if(!ROT.on&&!ROT.hold){ctx.globalAlpha=Math.max(0,Math.min(1,fd));chShow(ctx);ctx.globalAlpha=1}
+  if(!ROT.on&&!ROT.hold&&stat.cam&&stat.cam.A===A){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=Math.max(0,Math.min(1,fd));const sc=cam.s/stat.cam.s,ddx=stat.cam.x-cam.x,ddy=stat.cam.y-cam.y;
     const ox=(ddx*CA-ddy*SA)*cam.s,oy=(ddx*SA+ddy*CA)*cam.s*SQ;
     const SW=W+2*stat.mx,SH=H+2*stat.my,dx=(W/2-SW/2*sc+ox)*DPR,dy=(H/2-SH/2*sc+oy)*DPR,dw=SW*sc*DPR,dh=SH*sc*DPR;
     // jen viditelná část vykreslené mapy (okraj mimo obrazovku se nekopíruje)
@@ -2089,7 +2154,7 @@ function langBar(){const b=$('lang');if(!b)return;b.innerHTML=[['cs','CZ'],['no'
   for(const e of b.querySelectorAll('[data-lang]'))e.onclick=()=>setLang(e.dataset.lang)}
 langBar();if(LANG!=='cs')i18all();
 
-window.__rt={kmh,segD,ride,spd,ROT,spin,turnTo,rotDraw,get A(){return A},vehPlace,vehAt,vehPos,vehSc,folds,FERS,ferOn,CON,conSheet,conDay,conLines,RSTN,drawRail,drawGame,RNET,routeRail,railStn,selectStop,rebuildNetwork,addBus,createStop,buildCycle,showStats,trPath,trSnap,TRX,editTap,selectLine,buyBus,startNewLine,finishEdit,selectBus,get edit_(){return edit},setSpeed:v=>speed=v,step,busArt,applyView,setLang,startPick,pickTap,get MP(){return MP},mpJoin,mpHost,importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
+window.__rt={CHK,chDone,kmh,segD,ride,spd,ROT,spin,turnTo,rotDraw,get A(){return A},vehPlace,vehAt,vehPos,vehSc,folds,FERS,ferOn,CON,conSheet,conDay,conLines,RSTN,drawRail,drawGame,RNET,routeRail,railStn,selectStop,rebuildNetwork,addBus,createStop,buildCycle,showStats,trPath,trSnap,TRX,editTap,selectLine,buyBus,startNewLine,finishEdit,selectBus,get edit_(){return edit},setSpeed:v=>speed=v,step,busArt,applyView,setLang,startPick,pickTap,get MP(){return MP},mpJoin,mpHost,importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
 }
 </script>
 </body>
