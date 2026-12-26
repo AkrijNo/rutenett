@@ -203,7 +203,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       </ol>
       <p style="opacity:.8;font-size:13px;margin:8px 0 0">Hra potřebuje internet: mapu stahuje z OpenFreeMap a trasy počítá veřejný server OSRM. Velikosti měst jsou přibližné.</p>
     </details>
-    <div class="ver">verze 64 · 24. 12. 2026</div>
+    <div class="ver">verze 65 · 26. 12. 2026</div>
     </div>
   </div>
 </div>
@@ -1019,11 +1019,11 @@ function simplify(pts,tol){ // Douglas–Peucker v mercatoru
 const RCACHE=new Map();
 function rkey(a,b){return a.lon.toFixed(5)+','+a.lat.toFixed(5)+';'+b.lon.toFixed(5)+','+b.lat.toFixed(5)}
 function routeFromStore(o){const ll=decPoly(o.g);const pts=ll.map(([la,lo])=>merc(lo,la));ferAdd(o.f);return{pts,dist:o.d,dur:o.t,fer:o.f}}
-const routeURL=(a,b,ov)=>`/route/v1/driving/${a.lon.toFixed(6)},${a.lat.toFixed(6)};${b.lon.toFixed(6)},${b.lat.toFixed(6)}?overview=${ov}&geometries=polyline6&steps=true`;
-async function route(a,b){
-  const k=rkey(a,b);if(RCACHE.has(k))return RCACHE.get(k);
+const routeURL=(a,b,ov,via=[])=>`/route/v1/driving/${[a,...via,b].map(p=>p.lon.toFixed(6)+','+p.lat.toFixed(6)).join(';')}?overview=${ov}&geometries=polyline6&steps=true`;
+async function route(a,b,via){
+  const k=rkey(a,b)+(via?'~':'');if(RCACHE.has(k))return RCACHE.get(k);
   try{const s=localStorage.getItem('rn2:r:'+k);if(s){const r=routeFromStore(JSON.parse(s));RCACHE.set(k,r);return r}}catch(e){}
-  const j=await osrm(routeURL(a,b,'full'));
+  const j=await osrm(routeURL(a,b,'full',via));
   const rt=j.routes&&j.routes[0];if(!rt)throw new Error('Trasa nenalezena');
   let ll=decPoly(rt.geometry);let pts=ll.map(([la,lo])=>merc(lo,la));
   pts=simplify(pts,rt.distance>50000?25:4);
@@ -1258,8 +1258,42 @@ async function buildCycle(L){
 function RS(L){if(L.rsFor!==L.segs){const n=L.segs.length;L.rsegs=L.segs.map((_,j)=>{const s=L.segs[n-1-j],pts=s.pts.slice().reverse(),cum=[0];
     for(let k=1;k<pts.length;k++)cum.push(cum[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));return{from:s.to,to:s.from,dur:s.dur,dv:s.dv,pts,cum,L:cum.at(-1)||1,T:s.T,km:s.km}});L.rsFor=L.segs}return L.rsegs}
 const SG=(L,b)=>b&&b.r?RS(L):L.segs;
+/* Zpáteční směr po správné straně silnice. buildCycle dá zpátky jen obrácenou cestu tam; když je linka poprvé vidět zblízka,
+   načte se na pozadí skutečná trasa opačným směrem a upraví se podle ní tvar čáry. Časy, délky ani peníze se nemění. */
+const bkQ=[];let bkBusy=false;
+function backAsk(L){if(L.bkFor===L.segs||isK(L)||(L.loop&&!bidir(L)))return;L.bkFor=L.segs;bkQ.push(L);backRun()}
+async function backRun(){if(bkBusy)return;bkBusy=true;while(bkQ.length)try{await backFix(bkQ.shift())}catch(e){console.warn('zpáteční směr',e)}bkBusy=false}
+async function backFix(L){const S=L.segs,n=S.length,m=L.loop?0:n/2,B=[];
+  const get=async(b,a,via)=>{const t=osrmLast,r=await route(b,a,via);if(osrmLast!==t)await sleep(700);return r.pts};
+  for(let j=m;j<n;j++){const f=S[n-1-j],a=getStop(f.from),b=getStop(f.to);if(L.segs!==S||!G.lines.includes(L)||!a||!b)return;
+    try{const p1=await get(b,a);B[j]=backFit(f.pts,p1);if(!B[j].via.length)continue;
+      const via=B[j].via;B[j]=backFit(f.pts,p1,1);const q=backFit(f.pts,await get(b,a,via),1);if(q.via.length<B[j].via.length||(q.via.length===B[j].via.length&&q.len<B[j].len))B[j]=q}catch(e){}}
+  if(L.segs!==S)return;const R=L.loop?RS(L):S,end=S[0].pts[0];let p=L.loop?end:S[m-1].pts.at(-1);
+  for(let j=m;j<n;j++){const s=R[j],q=[p,...(B[j]?B[j].pts:s.pts)];if(j===n-1)q.push(end);
+    s.pts=q.filter((x,i)=>!i||Math.hypot(x[0]-q[i-1][0],x[1]-q[i-1][1])>.01);if(s.pts.length<2)s.pts=[p,p];p=s.pts.at(-1);
+    s.cum=[0];for(let i=1;i<s.pts.length;i++)s.cum.push(s.cum[i-1]+Math.hypot(s.pts[i][0]-s.pts[i-1][0],s.pts[i][1]-s.pts[i-1][1]));s.L=s.cum.at(-1)||1;s.fn=-1}
+  R.fold=null;L.bbFor=null}
+/* f = cesta tam, p = trasa ze serveru opačným směrem. Vrátí cestu zpět po stejných silnicích jako f, ale v pruzích podle p.
+   Kde server vede úplně jinudy (far = 1: smí se odchýlit víc, kvůli nájezdům na velkých křižovatkách), zůstane obrácená f a do via se přidá bod na levé straně f (= pruh zpět) pro nový dotaz. */
+function backFit(f,p,far){
+  const k=kAt(f[0][1]),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),len=q=>q.reduce((s,x,i)=>i?s+dist(x,q[i-1]):0,0),
+    near=(c,a,q)=>{const dx=q[0]-a[0],dy=q[1]-a[1],t=Math.max(0,Math.min(1,((c[0]-a[0])*dx+(c[1]-a[1])*dy)/(dx*dx+dy*dy||1))),x=[a[0]+t*dx,a[1]+t*dy];return[x,dist(x,c)]},
+    // uříznout objíždění za zastávkou: konec tam, kde trasa poprvé míjí zastávku
+    trim=(p,c)=>{let o=p,bd=35*k;for(let i=1;i<p.length;i++){const [x,d]=near(c,p[i-1],p[i]);if(d<bd){bd=d;o=[...p.slice(0,i),x]}else if(o!==p&&d>60*k)break}return o};
+  const g=f.slice().reverse(),out=[],via=[];p=trim(trim(p,f[0]).reverse(),g[0]).reverse();
+  let i=0,at=g[0],wait=[],mx=0,go=0,last=p[0];
+  const keep=(j,x)=>{const o=[at,...g.slice(i+1,j+1),x],h=len(o)/2;if(h>75*k){let s=0,q=1;while(q<o.length-1&&s+dist(o[q],o[q-1])<h)s+=dist(o[q],o[q-1]),q++;
+      const a=o[q-1],b=o[q],l=dist(a,b)||1,t=Math.min(1,(h-s)/l),dx=b[0]-a[0],dy=b[1]-a[1],[lon,lat]=unmerc(a[0]+dx*t-dy/l*8*k,a[1]+dy*t+dx/l*8*k);via.push({lon,lat})}return o};
+  for(const c of p){go+=dist(c,last);last=c;
+    let b=null,s=0;for(let j=i;j<g.length-1&&s<2*go+300*k;j++){const a=j===i?at:g[j],[x,d]=near(c,a,g[j+1]);if(!b||d<b.d-k)b={x,d,j};s+=dist(g[j+1],a)}
+    if(!b||b.d>35*k){wait.push(c);mx=Math.max(mx,b?b.d:1e9);continue}
+    if(wait.length)out.push(...(mx<(far?600:150)*k&&len([out.at(-1)||at,...wait,c])<(far?1.6:1.3)*len([at,...g.slice(i+1,b.j+1),b.x])+(far?600:100)*k?wait:keep(b.j,b.x)));
+    out.push(c);i=b.j;at=b.x;wait=[];mx=go=0}
+  if(wait.length)out.push(...keep(g.length-1,g.at(-1)));
+  return{pts:out,via,len:len(out)}}
 const dirOf=(L,k)=>L.loop&&L.buses.length>1&&k%2===1?1:0;
 const bidir=L=>L.loop&&L.buses.length>1;
+const DS=L=>bidir(L)?[...L.segs,...RS(L)]:L.segs; // úseky k vykreslení: okruh v obou směrech
 // po změně počtu autobusů: autobus, kterému se změnil směr, se otočí na místě (stejná silnice, opačný úsek)
 function syncDirs(L){if(!L.segs)return;const n=L.segs.length;L.buses.forEach((b,k)=>{const want=dirOf(L,k);if((b.r||0)===want)return;
   const S=SG(L,b),s=S[b.i];b.i=n-1-b.i;b.t=Math.max(0,Math.min(s.T-.01,s.T-b.t));b.r=want})}
@@ -1979,7 +2013,7 @@ function frame(now){
 // klepnutí na čáru linky: nejbližší linka do ~14 px; opakované klepnutí na místo, kudy vede víc linek, přepíná mezi nimi
 function lineAt(X,Y){const far=cam.s<.02,lw=far?3:Math.max(3,Math.min(7,cam.s*8)),tol=Math.max(14,lw+8),hits=[];
   for(const L of G.lines){if(!L.segs||L.stops.length<2)continue;let bd=tol;
-    for(const sg of L.segs){const p=screenPath(sg.pts,far?0:lw*.75);
+    for(const sg of far?L.segs:DS(L)){const p=screenPath(sg.pts,far?0:lw*.75);
       for(let k=1;k<p.length;k++){const [ax,ay]=p[k-1],[bx,by]=p[k];if(Math.max(ax,bx)<X-bd||Math.min(ax,bx)>X+bd||Math.max(ay,by)<Y-bd||Math.min(ay,by)>Y+bd)continue;
         const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(ax+dx*t-X,ay+dy*t-Y);if(d<bd)bd=d}}
     if(bd<tol)hits.push([bd,L])}
@@ -1993,7 +2027,7 @@ function screenPath(pts,off){
   if(!off)return out;
   const r=[];for(let i=0;i<out.length;i++){const a=out[Math.max(0,i-1)],b=out[Math.min(out.length-1,i+1)];const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;r.push([out[i][0]-dy/l*off,out[i][1]+dx/l*off])}return r}
 // je linka celá mimo obrazovku? (obálka trasy v souřadnicích mapy, počítá se jednou pro dané úseky)
-function lineOff(L){if(!L.segs)return false;if(L.bbFor!==L.segs){let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(const s of L.segs)for(const p of s.pts){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1]}L.bb=[x0,y0,x1,y1];L.bbFor=L.segs}
+function lineOff(L){if(!L.segs)return false;if(L.bbFor!==L.segs){let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(const s of DS(L))for(const p of s.pts){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1]}L.bb=[x0,y0,x1,y1];L.bbFor=L.segs}
   const [x0,y0,x1,y1]=L.bb,cs=[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(([x,y])=>[PX(x,y),PY(x,y)]),m=60;
   return Math.max(...cs.map(c=>c[0]))<-m||Math.min(...cs.map(c=>c[0]))>W+m||Math.max(...cs.map(c=>c[1]))<-m||Math.min(...cs.map(c=>c[1]))>H+m}
 function drawGame(c){drawRegions(c);if(trEditing())drawTracks(c);if(railEditing())drawRail(c);c.lineJoin='round';
@@ -2005,8 +2039,9 @@ function drawGame(c){drawRegions(c);if(trEditing())drawTracks(c);if(railEditing(
   const all=edit?[...G.lines.filter(l=>l!==edit.orig),edit.L]:G.lines;
   const lw=far?3:Math.max(3,Math.min(7,s*8));
   for(const L of all){if(!L.segs||L.stops.length<2)continue;if(!far&&L!==(edit&&edit.L)&&lineOff(L))continue;
+    if(s>.25&&!(edit&&L===edit.L))backAsk(L);
     c.lineJoin='round';c.lineCap='round';
-    const paths=L.segs.map(sg=>screenPath(sg.pts,far?0:lw*.75));
+    const paths=(far?L.segs:DS(L)).map(sg=>screenPath(sg.pts,far?0:lw*.75));
     const st=()=>{c.beginPath();for(const p of paths){p.forEach((q,k)=>k?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]))}};
     st();c.strokeStyle='#ffffffd0';c.lineWidth=lw+3;c.stroke();
     c.strokeStyle=COLORS[L.ci];c.lineWidth=lw;if(edit&&L===edit.L)c.setLineDash([lw*2,lw*1.3]);c.stroke();c.setLineDash([]);
@@ -2487,7 +2522,7 @@ function langBar(){const b=$('lang');if(!b)return;b.innerHTML=[['cs','CZ'],['no'
   for(const e of b.querySelectorAll('[data-lang]'))e.onclick=()=>setLang(e.dataset.lang)}
 langBar();if(LANG!=='cs')i18all();
 
-window.__rt={fundPay,coop,tr,NEWS,newsIn,NET,mpSend,mpBack,inNor,norOf,NORW,regionAt,REGIONS,fitNorway,selectRegion,regGoals,buildTile,drawRegions,SATS,pickSpeed,pS,mpOn,rebuildNetwork_:rebuildNetwork,CHK,chDone,kmh,segD,ride,spd,ROT,spin,turnTo,rotDraw,get A(){return A},vehPlace,vehAt,vehPos,vehSc,folds,FERS,ferOn,CON,conSheet,conDay,conLines,RSTN,drawRail,drawGame,RNET,routeRail,railStn,selectStop,rebuildNetwork,addBus,createStop,buildCycle,showStats,trPath,trSnap,TRX,editTap,selectLine,buyBus,startNewLine,finishEdit,selectBus,get edit_(){return edit},setSpeed:v=>speed=v,step,busArt,applyView,setLang,startPick,pickTap,get MP(){return MP},mpJoin,mpHost,importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
+window.__rt={backFit,RS,DS,fundPay,coop,tr,NEWS,newsIn,NET,mpSend,mpBack,inNor,norOf,NORW,regionAt,REGIONS,fitNorway,selectRegion,regGoals,buildTile,drawRegions,SATS,pickSpeed,pS,mpOn,rebuildNetwork_:rebuildNetwork,CHK,chDone,kmh,segD,ride,spd,ROT,spin,turnTo,rotDraw,get A(){return A},vehPlace,vehAt,vehPos,vehSc,folds,FERS,ferOn,CON,conSheet,conDay,conLines,RSTN,drawRail,drawGame,RNET,routeRail,railStn,selectStop,rebuildNetwork,addBus,createStop,buildCycle,showStats,trPath,trSnap,TRX,editTap,selectLine,buyBus,startNewLine,finishEdit,selectBus,get edit_(){return edit},setSpeed:v=>speed=v,step,busArt,applyView,setLang,startPick,pickTap,get MP(){return MP},mpJoin,mpHost,importSave,saveData,busPos,renderStatic,get G(){return G},cam,tap:(x,y)=>tap(x,y),PX,PY,merc,lookAt,setRot,tiles,boot,get edit(){return edit}};
 }
 </script>
 </body>
